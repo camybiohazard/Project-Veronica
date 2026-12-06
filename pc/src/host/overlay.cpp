@@ -8,6 +8,8 @@ extern "C" {
 #include "../audio/audio.h"
 }
 #include "prof.h"
+#include "achievement_test.h"
+#include "achievement_account.h"
 #include "cheat.h"
 #include "actors.h"
 #include "../gs/stream.h"
@@ -31,7 +33,10 @@ extern "C" void gs_window_to_screen(float px, float py, float* x, float* y);
 extern "C" void pad_set_game_input_enabled(int on);
 
 static SDL_Window* win;
-static bool ready, visible, cheats_visible;
+static bool ready, visible, cheats_visible, account_visible;
+static char account_password[256];
+static bool account_inline;
+static void achievement_account_contents(void);
 static bool tps_key_wait;   /* the next key pressed becomes the third-person toggle key */
 
 void overlay_init(void* window, void* gl_context)
@@ -66,8 +71,15 @@ int overlay_event(const void* e)
         cheats_visible = !cheats_visible;
         return 1;
     }
+    if (account_visible &&
+        ((ev->type == SDL_EVENT_KEY_DOWN && ev->key.scancode == SDL_SCANCODE_ESCAPE) ||
+         (ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && bind_hotkey(ev, B_CIRCLE)))) {
+        account_visible = false;
+        achievement_account_clear(account_password, sizeof account_password);
+        return 1;
+    }
     ImGui_ImplSDL3_ProcessEvent(ev);
-    if (!visible && !cheats_visible) return 0;
+    if (!visible && !cheats_visible && !account_visible) return 0;
     return (ev->type == SDL_EVENT_KEY_DOWN || ev->type == SDL_EVENT_KEY_UP || ev->type == SDL_EVENT_TEXT_INPUT ||
             ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP || ev->type == SDL_EVENT_MOUSE_WHEEL);
 }
@@ -259,6 +271,12 @@ static void settings_window(void)
     }
     if (ImGui::CollapsingHeader("Audio")) changed |= settings_imgui(SP_AUDIO);
     if (ImGui::CollapsingHeader("Appearance")) changed |= settings_imgui(SP_APPEAR);
+    if (ImGui::CollapsingHeader("Achievements")) {
+        account_inline = true;
+        ImGui::PushID("settings_achievements");
+        achievement_account_contents();
+        ImGui::PopID();
+    }
     if (settings_imgui_any(SP_EXTRAS) && ImGui::CollapsingHeader("Extras"))   /* a page with its own window (F2): the SET_F1 rows */
         changed |= settings_imgui(SP_EXTRAS, false);
 
@@ -454,20 +472,147 @@ static void cheat_window(void)
     ImGui::End();
 }
 
+static void achievement_account_contents(void)
+{
+    static char user[64];
+    float scale = ImGui::GetStyle().FontScaleDpi;
+    int state = achievement_account_state();
+    ImGui::TextUnformatted("RetroAchievements");
+    if (state == ACH_ACCOUNT_SIGNED_IN) {
+        ImGui::Text("Signed in as %s", achievement_account_username());
+        ImGui::BeginDisabled(!achievement_account_can_logout());
+        if (ImGui::Button("Sign out")) achievement_account_logout();
+        ImGui::EndDisabled();
+    } else if (state == ACH_ACCOUNT_SIGNING_IN) {
+        ImGui::TextUnformatted("Signing in...");
+    } else {
+        ImGui::InputText("Username", user, sizeof user);
+        bool submit = ImGui::InputText("Password", account_password, sizeof account_password,
+                                       ImGuiInputTextFlags_Password | ImGuiInputTextFlags_NoUndoRedo |
+                                       ImGuiInputTextFlags_EnterReturnsTrue);
+        bool complete = *user && *account_password;
+        ImGui::BeginDisabled(!complete);
+        submit |= ImGui::Button("Sign in");
+        ImGui::EndDisabled();
+        if (submit && complete) {
+            achievement_account_login(user, account_password);
+            achievement_account_clear(account_password, sizeof account_password);
+        }
+        if (state == ACH_ACCOUNT_REJECTED) ImGui::TextUnformatted("RetroAchievements declined the sign-in.");
+        if (state == ACH_ACCOUNT_UNAVAILABLE) ImGui::TextUnformatted("Could not reach RetroAchievements.");
+    }
+    ImGui::Separator();
+    if (ImGui::BeginTable("##achievements", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+        ImGui::TableSetupColumn("Achievement", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 130 * scale);
+        for (AchievementTest id : achievement_account_list) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(achievement_titles[id]);
+            ImGui::TableNextColumn();
+            int unlocked = achievement_account_unlock_state(id);
+            if (unlocked == 1) {
+                ImGui::TextColored(ImVec4(0.94f, 0.78f, 0.46f, 1.0f), "Unlocked");
+            } else {
+                const char* status = achievement_account_state() == ACH_ACCOUNT_SIGNED_IN ? "Unavailable" : "Sign in to view";
+                if (unlocked == 0) status = "Locked";
+                ImGui::TextDisabled("%s", status);
+            }
+        }
+        ImGui::EndTable();
+    }
+}
+
+static void achievement_account_window(void)
+{
+    float scale = ImGui::GetStyle().FontScaleDpi;
+    ImVec2 display = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(SDL_min(440 * scale, display.x - 24), 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, display.y - 24));
+    if (ImGui::Begin("RetroAchievements Account", &account_visible,
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize)) {
+        achievement_account_contents();
+        if (ImGui::Button("Back")) account_visible = false;
+    }
+    ImGui::End();
+}
+
+static void achievement_toasts(const Uint64 (&expires)[ACHIEVEMENT_TEST_COUNT], Uint64 now)
+{
+    static const char* const descriptions[ACHIEVEMENT_TEST_COUNT] = {
+        "Meet with Steve", "Obtain the M-100P", "Clear the graveyard before meeting Steve",
+        "Help Steve in under 30 seconds", "Help Steve in the Collection Display Room",
+        "Kill both Cerberus in the Prison Courtyard", "Obtain every file in the game",
+        "Get the Side Pack in the Submarine", "Get the Biohazard Card in Cargo Bay",
+        "Defeat the Gulp Worm in the Exercise Yard", "Obtain the Bow Gun in the Observation Room",
+        "Meet Steve in the Warehouse", "Get encouraged by Claire in the Basement Storehouse",
+        "Meet Claire as Steve", "Obtain the Grenade Launcher in the Basement Storehouse",
+        "Kill every enemy before escaping the Biohazard Containment Room",
+        "Kill the Bandersnatch in Alfred's Office", "Obtain the Silver Key in Alexia's Bedroom",
+        "Kill the Doctor in the Prison Clinic", "Meet Wesker in the Palace Courtyard",
+        "Raise the bridge in the Airport Boarding Area", "Defeat Tyrant in the Passage",
+        "Return to the airplane", "Reach the airplane entry panel before the clock reaches 2:20"
+    };
+    float scale = ImGui::GetStyle().FontScaleDpi;
+    ImVec2 display = ImGui::GetIO().DisplaySize;
+    float bottom = display.y - 18 * scale;
+    for (int i = ACHIEVEMENT_TEST_COUNT - 1; i >= 0; --i) {
+        if (expires[i] <= now) continue;
+        float remaining = (float)(expires[i] - now);
+        float slide = remaining > 4750 ? (remaining - 4750) / 250 : 0;
+        float alpha = remaining < 400 ? remaining / 400 : 1 - slide;
+        ImGui::SetNextWindowPos(ImVec2(display.x - (18 - 24 * slide) * scale, bottom), ImGuiCond_Always, ImVec2(1, 1));
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * scale, 10 * scale));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6 * scale);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.07f, 0.08f, 0.10f, 0.96f));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.72f, 0.55f, 0.26f, 0.75f));
+        char id[40];
+        snprintf(id, sizeof id, "##achievement_%u", achievement_ids[i]);
+        ImGui::Begin(id, nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+        ImGui::TextColored(ImVec4(1.0f, 0.79f, 0.41f, 1.0f), "Achievement unlocked");
+        ImGui::TextUnformatted(achievement_titles[i]);
+        ImGui::TextDisabled("%s", descriptions[i]);
+        bottom -= ImGui::GetWindowHeight() + 8 * scale;
+        ImGui::End();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(3);
+    }
+}
+
 void overlay_render(void)
 {
     if (!ready) return;
-    bool windows = visible || cheats_visible;
+    bool open_account = achievement_account_take_open();
+    if (open_account) account_visible = true;
+    bool windows = visible || cheats_visible || account_visible;
     pad_set_game_input_enabled(!windows);
     tps_update_mouse_mode(win, windows);
     menu_mouse_update(win, windows);
-    /* without a window ImGui leaves the cursor alone (menu_mouse_update shows/hides it) */
     if (windows) ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
     else ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
     bool crosshair = g_tps.on && g_tps.crosshair && g_tps.cam_active && g_tps.aiming;
     char upd[32];
     bool notice = !visible && update_title_up() && update_newer(upd, sizeof upd);   /* the title screen: an update */
-    if (!visible && !cheats_visible && !g_config.show_fps && !crosshair && !notice) return;
+    static Uint64 achievement_expiry[ACHIEVEMENT_TEST_COUNT];
+    Uint64 now = SDL_GetTicks();
+    unsigned unlocks = achievement_test_take_unlocks();
+    if (unlocks && achievement_test_sync_ready()) achievement_account_submit_unlocks(unlocks);
+    bool achievement = false;
+    for (int i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) {
+        if (unlocks & (1u << i)) {
+            achievement_expiry[i] = now + 5000;
+        }
+        achievement |= achievement_expiry[i] > now;
+    }
+    if (!windows && !g_config.show_fps && !crosshair && !notice && !achievement) {
+        if (account_inline) achievement_account_clear(account_password, sizeof account_password);
+        account_inline = false;
+        return;
+    }
     {   /* readable on large displays: scale text with the window height (1080p = 1x) */
         int ww, wh;
         SDL_GetWindowSizeInPixels(win, &ww, &wh);
@@ -476,9 +621,15 @@ void overlay_render(void)
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
+    account_inline = false;
     if (visible) settings_window();
     if (cheats_visible) cheat_window();
     else if (mat_was_open) gs_mat_highlight(0);   /* the window closed: no highlight */
+    if (account_visible) {
+        if (open_account) ImGui::SetNextWindowFocus();
+        achievement_account_window();
+    }
+    if (!account_visible && !account_inline && *account_password) achievement_account_clear(account_password, sizeof account_password);
     mat_was_open = cheats_visible;
     if (cheats_visible && mat_picking && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
         ImVec2 m = ImGui::GetIO().MousePos, k = ImGui::GetIO().DisplayFramebufferScale;   /* to window pixels */
@@ -518,6 +669,7 @@ void overlay_render(void)
         ImGui::Text("%.1f fps", ImGui::GetIO().Framerate);
         ImGui::End();
     }
+    if (achievement) achievement_toasts(achievement_expiry, now);
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

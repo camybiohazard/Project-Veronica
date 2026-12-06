@@ -73,6 +73,20 @@ endforeach()
 # PC implementations of decomp-declared APIs that need the decomp's types
 file(GLOB GLUE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/glue/*.c)
 
+FetchContent_Declare(rcheevos
+    URL https://codeload.github.com/RetroAchievements/rcheevos/tar.gz/refs/tags/v12.5.0
+    URL_HASH SHA256=e6df83de4e18f0a19206e711e1e589624dcfcf6bf529c14f6dd2bb2d1ced983f
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(rcheevos)
+set(RCHEEVOS_SRC ${rcheevos_SOURCE_DIR}/src)
+file(GLOB RC_RUNTIME_SOURCES ${RCHEEVOS_SRC}/rcheevos/*.c)
+add_library(recvx_rcheevos STATIC ${RC_RUNTIME_SOURCES}
+    ${RCHEEVOS_SRC}/rc_compat.c ${RCHEEVOS_SRC}/rc_util.c
+    ${RCHEEVOS_SRC}/rapi/rc_api_common.c ${RCHEEVOS_SRC}/rapi/rc_api_runtime.c ${RCHEEVOS_SRC}/rapi/rc_api_user.c
+    ${RCHEEVOS_SRC}/rhash/md5.c)
+target_include_directories(recvx_rcheevos PUBLIC ${rcheevos_SOURCE_DIR}/include)
+
+set_property(SOURCE glue/achievement_test.c APPEND PROPERTY INCLUDE_DIRECTORIES ${rcheevos_SOURCE_DIR}/include ${RCHEEVOS_SRC}/rhash)
 add_library(recvx_game OBJECT ${GAME_SOURCES} ${GLUE_SOURCES})
 target_compile_definitions(recvx_game PRIVATE main=recvx_game_main)
 target_include_directories(recvx_game PRIVATE
@@ -137,7 +151,8 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," SMAA_BYTES "${SMAA_HEX}")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/smaa_hlsl.h "static const char smaa_hlsl[] = { ${SMAA_BYTES} 0 };\n")
 target_include_directories(recvx_platform PRIVATE ${xxhash_SOURCE_DIR} ${bcdec_SOURCE_DIR}
     ${smaa_SOURCE_DIR}/Textures ${CMAKE_CURRENT_BINARY_DIR}/generated)
-set_property(SOURCE src/host/host.c src/host/overlay.cpp APPEND PROPERTY COMPILE_DEFINITIONS "RECVX_VERSION=\"${RECVX_VERSION}\"")
+set_property(SOURCE src/host/host.c src/host/overlay.cpp src/host/achievement_account.c APPEND PROPERTY COMPILE_DEFINITIONS "RECVX_VERSION=\"${RECVX_VERSION}\"")
+set_property(SOURCE src/host/achievement_account.c APPEND PROPERTY INCLUDE_DIRECTORIES ${rcheevos_SOURCE_DIR}/include)
 set_property(SOURCE src/host/update.c APPEND PROPERTY COMPILE_DEFINITIONS   # the release this is (update check)
     RECVX_VERSION_MAJOR=${PROJECT_VERSION_MAJOR} RECVX_VERSION_MINOR=${PROJECT_VERSION_MINOR} RECVX_VERSION_PATCH=${PROJECT_VERSION_PATCH})
 target_include_directories(recvx_platform PRIVATE
@@ -176,7 +191,7 @@ if(WIN32)
 endif()
 add_executable(recvx ${LAYOUT_PAD_SRC} ${RECVX_RES} $<TARGET_OBJECTS:recvx_game> $<TARGET_OBJECTS:recvx_platform>
                $<$<TARGET_EXISTS:glibc_compat>:$<TARGET_OBJECTS:glibc_compat>>)
-target_link_libraries(recvx PRIVATE imgui SDL3::SDL3 m)
+target_link_libraries(recvx PRIVATE imgui SDL3::SDL3 recvx_rcheevos m)
 if(WIN32)
     target_link_libraries(recvx PRIVATE pthread shell32 dwmapi winhttp)   # clock_gettime (winpthreads); borderless corners (settings.c); update check (update.c)
     # Same address window as Linux: fixed image base, no ASLR relocation; large-address-aware

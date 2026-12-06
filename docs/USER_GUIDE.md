@@ -27,7 +27,7 @@ nothing is extracted or copied.
 | `--size WxH` | start windowed at that size (by default the game starts in borderless fullscreen; windowed it is 1280x960) |
 | `--fullscreen` | start in fullscreen, of the kind chosen in Display mode (borderless unless you chose exclusive) |
 | `--borderless`, `--exclusive`, `--windowed` | start in that display mode |
-| `--enhanced` / `--vanilla` | optimized display-rate scheduler / original 30 FPS motion |
+| `--enhanced` / `--vanilla` | normal display-rate scheduler / original 30 FPS motion |
 | `--skip-doors` | room transitions without door, stairs and ladder animations |
 | `--skip-intro` | boot straight into the title menu |
 | `--third-person` | start with the over-the-shoulder camera ([THIRDPERSON.md](THIRDPERSON.md)) |
@@ -142,7 +142,7 @@ renderer, skipped intro and door animations (Skip door animations: Instant) and 
 | Aspect ratio | `aspect` | 4:3 (original), Stretch to window, **Widescreen (hor+)**: 3D fills the window, 2D and menus stay 4:3 in the middle; with the fixed cameras, room parts the original hides for a camera angle are drawn in the side margins (except walls the camera looks through), while the 4:3 middle stays exactly the original (the OPTION screen's picture strips run to the window's edges; what the inventory, item box, files and map keep off-screen stays hidden) |
 | Internal resolution | `scale` | **Auto** (follows the window) or 1x-8x of 640x448 |
 | FSR upscaling | `fsr` | Off, **On**: a picture drawn below the window's resolution is upscaled with AMD FSR 1 (edge-aware upscaling, then sharpening) instead of a plain stretch. Auto Internal resolution then picks the largest scale at or below the window instead of the nearest, as long as FSR has at most 1.5x to make up (AMD's Quality mode): 4x instead of 5x at 2160p (about a fifth more frame rate with in-between frames on), 2x at 1080p and 1200p, 3x at 1440p; 720p and 800p (Steam Deck) keep 2x, drawn above the window's size. A fixed Internal resolution is upscaled as it is (3x at 2160p for more speed). Off: the plain stretch |
-| Display-rate frames | `interpolate` | **Optimized scheduler** (1) predicts the next refresh and uses the completed game frame when its pose is closest. Normal scheduler (2) uses the original display-rate timing. Off (0) shows the original 30 FPS motion. |
+| Display-rate frames | `interpolate` | **Normal scheduler** (2) uses the original display-rate timing. Optimized scheduler (1) predicts the next refresh and uses the completed game frame when its pose is closest. Off (0) shows the original 30 FPS motion. |
 | Frame blend (trail) | `frame_blend` | the PS2's motion trail (each frame mixed over the previous one). Auto, **Off**, On; Auto is on in vanilla and off with display-rate frames |
 | **Widescreen** | | |
 | Cutscene bars, Camera vignette, Screen effects | `cinema_bars`, `screen_filter`, `screen_effects` | Original (4:3), **Stretch to width**, Off: how these full-screen layers behave in widescreen. Screen effects also covers the green flash from B.O.W. gas rounds, the tint of the sniper rifle's and linear launcher's scope (its reticle stays round in the middle) and the screen of Chris's oil pressure puzzle, which Off shows in 4:3 |
@@ -330,6 +330,9 @@ Aim (R1 / RB) + Triangle (Y) reloads ([Reload](#reload)). With Weapon shortcuts 
 d-pad's left / right switch weapons ([Weapon shortcuts](#weapon-shortcuts)): the left stick turns,
 up / down still walk.
 The game's own key types (OPTION -> KEY CONFIG) still decide what each PS2 button does.
+
+Open **OPTION → ENHANCED SETTINGS → ACHIEVEMENTS** to sign in to RetroAchievements and see
+account unlocks. The **RetroAchievements Account** row opens the sign-in panel.
 
 ### Vibration
 

@@ -13,6 +13,7 @@
 #include "../../decomp/include/ps2/veronica/prog/sdfunc.h"
 #include "../../decomp/include/ps2/veronica/prog/ps2_NaDraw.h"
 #include "../src/host/settings.h"
+#include "../src/host/achievement_account.h"
 #include "../src/host/bindings.h"
 #include "../src/host/menu_mouse.h"
 #include "../src/host/tps.h"
@@ -209,7 +210,7 @@ void pc_options_mouse_back(int port, int level)
 }
 
 /* ---------------------------------------------------------------- the pages */
-enum { K_PAGE, K_SET, K_DEVICE, K_BIND, K_HEAD, K_GROUP, K_RESET, K_BACK };   /* K_HEAD, K_GROUP: headings */
+enum { K_PAGE, K_SET, K_DEVICE, K_BIND, K_HEAD, K_GROUP, K_RESET, K_BACK, K_ACH_ACCOUNT, K_ACH_STATUS };
 typedef struct Row { int kind, idx; } Row;
 
 #define MAX_ROWS 80
@@ -255,6 +256,12 @@ static void build_rows(void)
     nrows = 0;
     rows[nrows++] = (Row){ K_PAGE, 0 };
     page_rows();
+    if (st.page == SP_ACHIEVEMENTS) {
+        rows[nrows++] = (Row){ K_ACH_ACCOUNT, 0 };
+        for (int i = 0; i < ACHIEVEMENT_ACCOUNT_LIST_COUNT; ++i) {
+            rows[nrows++] = (Row){ K_ACH_STATUS, achievement_account_list[i] };
+        }
+    }
     if (st.page == SP_CONTROLS) {   /* then the bindings */
         int last = -1;
         rows[nrows++] = (Row){ K_DEVICE, 0 };
@@ -311,11 +318,16 @@ static unsigned menu_buttons_mask(void)
 
 static void say(const char* m) { snprintf(st.msg, sizeof(st.msg), "%s", m); st.msg_t = 120; }
 
+static int selectable(const Row* row)
+{
+    return row->kind != K_HEAD && row->kind != K_GROUP;
+}
+
 static void move_sel(int dir)
 {
     for (int k = 0; k < nrows; k++) {
         st.sel = (st.sel + dir + nrows) % nrows;
-        if (rows[st.sel].kind != K_HEAD && rows[st.sel].kind != K_GROUP) break;
+        if (selectable(&rows[st.sel])) break;
     }
     CallSystemSe(0, 2);
 }
@@ -359,6 +371,10 @@ static int activate(const Row* r)
     const Setting* s = row_set(r);
     switch (r->kind) {
     case K_PAGE: set_page(st.page + 1); return 0;
+    case K_ACH_ACCOUNT:
+        achievement_account_open();
+        CallSystemSe(0, 3);
+        return 0;
     case K_DEVICE: change(r, 1); return 0;
     case K_BIND: capture_begin(r->idx); return 0;
     case K_RESET:
@@ -406,7 +422,7 @@ static int row_at(float x, float y)
     if (x < 30 || x > 610) return -1;
     if (y >= 150 && y < 174) return 0;   /* the page row */
     for (int i = st.top; i < nrows && i < st.top + VISIBLE; i++)
-        if (i > 0 && y >= row_y(i) - 3 && y < row_y(i) + ROW_H - 3) return rows[i].kind == K_HEAD || rows[i].kind == K_GROUP ? -1 : i;
+        if (i > 0 && y >= row_y(i) - 3 && y < row_y(i) + ROW_H - 3) return selectable(&rows[i]) ? i : -1;
     return -1;
 }
 
@@ -464,6 +480,18 @@ static void draw_row(int i, int sel)
         pc_ui_text(X_LABEL, y, "DEVICE", SC_ROW, col);
         snprintf(val, sizeof(val), "%s", st.dev ? "Gamepad" : "Keyboard and mouse");
         break;
+    case K_ACH_ACCOUNT:
+        pc_ui_text(X_LABEL, y, "RETROACHIEVEMENTS ACCOUNT", SC_ROW, col);
+        pc_ui_text(X_VALUE, y, achievement_account_state() == ACH_ACCOUNT_SIGNED_IN ? "Signed in" : "Sign in", SC_ROW, dim);
+        return;
+    case K_ACH_STATUS: {
+        int status = achievement_account_unlock_state(r->idx);
+        pc_ui_text(X_LABEL, y, achievement_titles[r->idx], SC_ROW, dim);
+        const char* label = status > 0 ? "Unlocked" : status == 0 ? "Locked" :
+                            achievement_account_state() == ACH_ACCOUNT_SIGNED_IN ? "Unavailable" : "Sign in to view";
+        pc_ui_text(X_VALUE, y, label, SC_ROW, status > 0 ? 0xFFE0C080 : dim);
+        return;
+    }
     case K_RESET: pc_ui_text(X_LABEL, y, "RESET TO DEFAULTS", SC_ROW, col); return;
     case K_BACK: pc_ui_text(X_LABEL, y, "BACK", SC_ROW, col); return;
     case K_BIND: {
@@ -625,9 +653,10 @@ static int input(int port)
 /* DisplayOptionPlate level 4: returns the next level (4 stay, 0 back) */
 int pc_options_pc(int port, int flag)
 {
+    extern int pad_game_input_enabled(void);
     int back = 0;
     build_rows();
-    if (flag) back = input(port);
+    if (flag && (st.page != SP_ACHIEVEMENTS || pad_game_input_enabled())) back = input(port);
     build_rows();
     scroll_to_sel();
     draw();

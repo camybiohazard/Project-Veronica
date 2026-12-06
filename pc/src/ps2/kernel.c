@@ -7,6 +7,7 @@
  */
 #include "ps2_platform.h"
 #include "../host/prof.h"
+#include "../host/achievement_test.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -62,6 +63,8 @@ static void deliver_vblank(void)
     ps2_regs.t0_count += 525 / 2; /* T0 counts H-blanks in the game's setup; approximate per field */
     raise_intc(INTC_VBLANK_S);
     raise_intc(INTC_VBLANK_E);
+    /* Timed achievement rules see each PS2 field, including fields with no new game frame. */
+    achievement_test_frame();
 }
 
 /* Deliver every VBLANK whose time has passed. Called from platform entry points. */

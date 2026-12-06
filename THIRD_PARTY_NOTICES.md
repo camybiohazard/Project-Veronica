@@ -21,6 +21,7 @@ or CRI Middleware.
 |---|---|---|---|
 | SDL 3 (static; skipped with `-DRECVX_VENDORED_SDL=OFF`, which uses the system SDL3) | release-3.4.16 | https://github.com/libsdl-org/SDL | zlib |
 | Dear ImGui | v1.92.9b | https://github.com/ocornut/imgui | MIT |
+| rcheevos (achievement evaluator) | v12.5.0 | https://github.com/RetroAchievements/rcheevos | MIT |
 | xxHash (header only: XXH3, the hash PCSX2 names texture replacements by) | v0.8.3 | https://github.com/Cyan4973/xxHash | BSD-2-Clause |
 | bcdec (header only: BC1-BC7 decoding for HD texture packs) | 80859ed3 | https://github.com/iOrange/bcdec | MIT or Unlicense (dual) |
 | SMAA (the anti-aliasing shader `SMAA.hlsl`, embedded at build time, and its area and search tables) | 71c806a8 | https://github.com/iryoku/smaa | MIT, Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro, Diego Gutierrez |
@@ -33,3 +34,27 @@ with any binary release.
 | Component | Where | Source | License |
 |---|---|---|---|
 | AMD FidelityFX Super Resolution 1.0 (EASU upscaling, RCAS sharpening), ported to GLSL 3.30 | `pc/src/gs/gs_gl.c` (`fsr_easu_fs`, `fsr_rcas_fs`) | https://github.com/GPUOpen-Effects/FidelityFX-FSR | MIT, Copyright (c) 2021 Advanced Micro Devices, Inc. |
+
+## rcheevos license
+
+MIT License
+
+Copyright (c) 2018 RetroAchievements.org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

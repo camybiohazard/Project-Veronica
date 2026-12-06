@@ -1149,6 +1149,8 @@ and game frames for game-state aids, as noted.
 | `RECVX_MODS=dir` | mods folder (default `./mods`) |
 | `SDL_VIDEO_DRIVER=offscreen` | headless run |
 | `RECVX_SHOW_OVERLAY=1` / `=2` | open the F1 overlay / the cheats window (F2) at start |
+| `RECVX_ACHIEVEMENT_TEST=path` | use RAIntegration's local `1303.json` cache to evaluate the mapped PS2 achievement rules and show toasts |
+| `RECVX_ACHIEVEMENT_SYNC=1` | enable Casual sync for the mapped achievements on the verified US disc. Requires the cached set and sign-in through Enhanced Settings > Achievements before the unlock |
 | `RECVX_EXIT_FRAME=n` | exit at presented frame n |
 | `RECVX_TEST_CRASH=stack\|null[:n]` | crash the game thread at frame hand-off n (default 100) with a stack overflow or a null write (the crash report) |
 | `RECVX_WATCHDOG=sec` | Linux: print a backtrace after sec seconds and exit |

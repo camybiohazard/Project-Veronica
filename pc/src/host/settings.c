@@ -22,7 +22,7 @@
 
 extern SDL_Window* g_window;
 
-const char* const settings_pages[SP_COUNT] = { "DISPLAY", "GRAPHICS", "GAMEPLAY", "CONTROLS", "THIRD PERSON", "AUDIO", "APPEARANCE", "EXTRAS" };
+const char* const settings_pages[SP_COUNT] = { "DISPLAY", "GRAPHICS", "GAMEPLAY", "CONTROLS", "THIRD PERSON", "AUDIO", "APPEARANCE", "ACHIEVEMENTS", "EXTRAS" };
 
 /* ---------------------------------------------------------------- appliers (main thread) */
 /* Display mode, F11, the start. Exclusive: SDL fullscreen with a display mode (that display switches
