@@ -147,6 +147,13 @@ int achievement_account_unlock_state(enum AchievementTest achievement)
     return SDL_GetAtomicInt(&history_available) ? 0 : -1;
 }
 
+uint64_t achievement_account_new_unlocks(uint64_t unlocks)
+{
+    if (achievement_account_state() == ACH_ACCOUNT_SIGNED_IN)
+        unlocks &= ~__atomic_load_n(&account_unlocks, __ATOMIC_RELAXED);
+    return unlocks;
+}
+
 int achievement_account_can_logout(void)
 {
     for (unsigned i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) {

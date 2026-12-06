@@ -647,7 +647,7 @@ void overlay_render(void)
     bool notice = !visible && update_title_up() && update_newer(upd, sizeof upd);   /* the title screen: an update */
     static Uint64 achievement_expiry[ACHIEVEMENT_TEST_COUNT];
     Uint64 now = SDL_GetTicks();
-    uint64_t unlocks = achievement_test_take_unlocks();
+    uint64_t unlocks = achievement_account_new_unlocks(achievement_test_take_unlocks());
     if (unlocks && achievement_test_sync_ready()) achievement_account_submit_unlocks(unlocks);
     bool achievement = false;
     for (int i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) {

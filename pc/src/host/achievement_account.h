@@ -24,6 +24,7 @@ int achievement_account_take_open(void);
 int achievement_account_state(void);
 const char* achievement_account_username(void);
 int achievement_account_unlock_state(enum AchievementTest achievement); /* -1 unknown, 0 locked, 1 unlocked */
+uint64_t achievement_account_new_unlocks(uint64_t unlocks); /* remove awards already known to the signed-in account */
 int achievement_account_can_logout(void);
 const char* achievement_account_remember_unavailable_reason(void);
 int achievement_account_has_saved_sign_in(void);
