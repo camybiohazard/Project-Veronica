@@ -31,7 +31,7 @@ typedef struct {
     int  show_fps;
     int  show_achievement_notifications;
     int  achievement_notification_sound;
-    int  achievement_sync;   /* ini only: Casual sync for private integration testing */
+    int  achievement_sync;   /* ini only: Casual RetroAchievements sync */
     char achievement_cache[1024];  /* ini only: relative to the save directory, or absolute */
     int  music_volume;       /* 0-100 */
     int  sfx_volume;         /* 0-100 */

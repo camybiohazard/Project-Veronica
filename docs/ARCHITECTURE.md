@@ -1144,7 +1144,11 @@ and hands the response to the game thread for evaluation. The settings are read 
 | Key | Default | Effect |
 |---|---|---|
 | `RECVX_ACHIEVEMENT_TEST` | `"achievements/1303.json"` | Cache path relative to the active save directory, including with `--save-dir`. Absolute paths work too. An empty quoted path disables cache loading. |
-| `RECVX_ACHIEVEMENT_SYNC` | `1` | Casual sync testing requires a verified US disc and a signed-in account. Rules are fetched at sign-in and kept in memory. Set to `0` to use the local cache instead. |
+| `RECVX_ACHIEVEMENT_SYNC` | `1` | Casual sync requires a verified US disc and a signed-in account. Rules are fetched at sign-in and kept in memory. Set to `0` to use the local cache instead. |
+
+RetroAchievements requests identify the port as `ProjectVeronica/<version> (<platform>)`.
+The port evaluates the mapped rules from the original PS2 set and submits only Casual unlocks. See the
+[RetroAchievements announcement for recomps and decomps](https://retroachievements.org/forums/topic/38675?comment=453458).
 
 The cache contains trigger logic covered by the [RetroAchievements terms](https://retroachievements.org/terms).
 Keep local caches in the save directory outside release archives.

@@ -157,7 +157,9 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," SMAA_BYTES "${SMAA_HEX}")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/smaa_hlsl.h "static const char smaa_hlsl[] = { ${SMAA_BYTES} 0 };\n")
 target_include_directories(recvx_platform PRIVATE ${xxhash_SOURCE_DIR} ${bcdec_SOURCE_DIR}
     ${smaa_SOURCE_DIR}/Textures ${CMAKE_CURRENT_BINARY_DIR}/generated)
-set_property(SOURCE src/host/host.c src/host/overlay.cpp src/host/achievement_account.c APPEND PROPERTY COMPILE_DEFINITIONS "RECVX_VERSION=\"${RECVX_VERSION}\"")
+set_property(SOURCE src/host/host.c src/host/overlay.cpp APPEND PROPERTY COMPILE_DEFINITIONS "RECVX_VERSION=\"${RECVX_VERSION}\"")
+set_property(SOURCE src/host/achievement_account.c src/host/achievement_badges.c APPEND PROPERTY COMPILE_DEFINITIONS
+    "RECVX_RA_USER_AGENT=\"ProjectVeronica/${PROJECT_VERSION} (${CMAKE_SYSTEM_NAME})\"")
 set_property(SOURCE src/host/achievement_account.c APPEND PROPERTY INCLUDE_DIRECTORIES ${rcheevos_SOURCE_DIR}/include)
 set_property(SOURCE src/host/update.c APPEND PROPERTY COMPILE_DEFINITIONS   # the release this is (update check)
     RECVX_VERSION_MAJOR=${PROJECT_VERSION_MAJOR} RECVX_VERSION_MINOR=${PROJECT_VERSION_MINOR} RECVX_VERSION_PATCH=${PROJECT_VERSION_PATCH})

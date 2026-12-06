@@ -10,7 +10,6 @@
 #endif
 
 #define BADGE_HOST "media.retroachievements.org"
-#define BADGE_AGENT "ProjectVeronica achievement badges"
 enum { BADGE_CAPACITY = 128 * 1024, MAX_BADGE_DIMENSION = 256 };
 static void* decoded_badges[ACHIEVEMENT_TEST_COUNT];
 static bool requested[ACHIEVEMENT_TEST_COUNT];
@@ -18,7 +17,7 @@ static bool requested[ACHIEVEMENT_TEST_COUNT];
 static size_t fetch_png(const char* name, unsigned char* data)
 {
 #ifdef _WIN32
-    HINTERNET session = WinHttpOpen(L"" BADGE_AGENT, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
+    HINTERNET session = WinHttpOpen(L"" RECVX_RA_USER_AGENT, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
     HINTERNET connection = NULL, request = NULL;
     DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
     DWORD status, status_size = sizeof status;
@@ -51,7 +50,7 @@ done:
     SDL_snprintf(url, sizeof url, "https://" BADGE_HOST "/Badge/%s.png", name);
     const char* args[] = { "curl", "-q", "--silent", "--fail", "--max-time", "5",
                           "--max-filesize", "131072", "--proto", "=https",
-                          "--user-agent", BADGE_AGENT, url, NULL };
+                          "--user-agent", RECVX_RA_USER_AGENT, url, NULL };
     SDL_Process* process = SDL_CreateProcess(args, true);
     if (!process) return 0;
     size_t length = 0;

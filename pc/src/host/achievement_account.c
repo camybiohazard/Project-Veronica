@@ -208,13 +208,12 @@ void achievement_account_logout(void)
 
 #define LOGIN_HOST "retroachievements.org"
 #define LOGIN_PATH "/dorequest.php"
-#define LOGIN_AGENT "ProjectVeronica/" RECVX_VERSION " rcheevos/12.5.0"
 #define REPLY_CAPACITY 16384
 
 #ifdef _WIN32
 static size_t post_connect(const char* payload, char* reply, size_t capacity)
 {
-    HINTERNET session = WinHttpOpen(L"" LOGIN_AGENT, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    HINTERNET session = WinHttpOpen(L"" RECVX_RA_USER_AGENT, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     HINTERNET connection = NULL, request = NULL;
     DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
@@ -249,7 +248,7 @@ static size_t post_connect(const char* payload, char* reply, size_t capacity)
     SDL_snprintf(limit, sizeof limit, "%u", (unsigned)capacity);
     const char* args[] = {
         "curl", "-q", "--silent", "--max-time", "12", "--max-filesize", limit,
-        "--proto", "=https", "--user-agent", LOGIN_AGENT,
+        "--proto", "=https", "--user-agent", RECVX_RA_USER_AGENT,
         "--data-binary", "@-", "https://" LOGIN_HOST LOGIN_PATH, NULL
     };
     SDL_Process* process = SDL_CreateProcess(args, true);
