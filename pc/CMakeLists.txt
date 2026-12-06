@@ -193,7 +193,7 @@ add_executable(recvx ${LAYOUT_PAD_SRC} ${RECVX_RES} $<TARGET_OBJECTS:recvx_game>
                $<$<TARGET_EXISTS:glibc_compat>:$<TARGET_OBJECTS:glibc_compat>>)
 target_link_libraries(recvx PRIVATE imgui SDL3::SDL3 recvx_rcheevos m)
 if(WIN32)
-    target_link_libraries(recvx PRIVATE pthread shell32 dwmapi winhttp)   # clock_gettime (winpthreads); borderless corners (settings.c); update check (update.c)
+    target_link_libraries(recvx PRIVATE pthread shell32 dwmapi winhttp advapi32)   # WinHTTP and Credential Manager
     # Same address window as Linux: fixed image base, no ASLR relocation; large-address-aware
     # gives the 32-bit exe 4 GB on 64-bit Windows (Linux already uses addresses above 2 GB). -static: libstdc++,
     # libgcc and winpthread go into the exe, only system DLLs (UCRT, opengl32, ...) remain.

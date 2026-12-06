@@ -1,4 +1,5 @@
 #include "achievement_account.h"
+#include "achievement_credentials.h"
 #include <SDL3/SDL.h>
 #include <rc_api_user.h>
 #include <rc_api_runtime.h>
@@ -15,6 +16,7 @@ enum { VERONICA_ID = 1303 };
 static SDL_AtomicInt state, sync_results[ACHIEVEMENT_TEST_COUNT];
 static uint64_t account_unlocks;
 static SDL_AtomicInt history_available, open_requested;
+static SDL_AtomicInt saved_sign_in, credential_notice;
 static char username[64], token[256];
 static const char veronica_us_hash[] = "ec3f6f87e668ded23eafaabda8576f48";
 
@@ -112,6 +114,25 @@ int achievement_account_take_open(void) { return SDL_SetAtomicInt(&open_requeste
 
 int achievement_account_state(void) { return SDL_GetAtomicInt(&state); }
 const char* achievement_account_username(void) { return username; }
+const char* achievement_account_remember_unavailable_reason(void) { return achievement_credentials_unavailable_reason(); }
+int achievement_account_has_saved_sign_in(void) { return SDL_GetAtomicInt(&saved_sign_in); }
+
+enum { CREDENTIAL_NOTICE_NONE, CREDENTIAL_SAVE_FAILED, CREDENTIAL_REMOVE_FAILED, CREDENTIAL_EXPIRED };
+
+const char* achievement_account_credential_notice(void)
+{
+    switch (SDL_GetAtomicInt(&credential_notice)) {
+    case CREDENTIAL_SAVE_FAILED:
+#ifdef __linux__
+        return "Signed in for this session. Check that your desktop keyring is running and unlocked to save your sign-in.";
+#else
+        return "Signed in for this session. The system credential store could not save the sign-in.";
+#endif
+    case CREDENTIAL_REMOVE_FAILED: return "Could not remove the saved sign-in from the system credential store.";
+    case CREDENTIAL_EXPIRED: return "Saved sign-in expired. Sign in again with your password.";
+    default: return NULL;
+    }
+}
 
 void achievement_account_clear(void* data, unsigned size)
 {
@@ -134,6 +155,37 @@ int achievement_account_can_logout(void)
     return 1;
 }
 
+static void forget_saved_sign_in(void)
+{
+    if (achievement_credentials_remove())
+        SDL_SetAtomicInt(&saved_sign_in, 0);
+    else
+        SDL_SetAtomicInt(&credential_notice, CREDENTIAL_REMOVE_FAILED);
+}
+
+static int SDLCALL forget_worker(void* unused)
+{
+    (void)unused;
+    forget_saved_sign_in();
+    SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNED_OUT);
+    return 0;
+}
+
+void achievement_account_forget(void)
+{
+    int current = achievement_account_state();
+    if (current == ACH_ACCOUNT_SIGNING_IN || current == ACH_ACCOUNT_SIGNING_OUT ||
+        current == ACH_ACCOUNT_SIGNED_IN || !achievement_account_has_saved_sign_in()) return;
+    SDL_SetAtomicInt(&credential_notice, CREDENTIAL_NOTICE_NONE);
+    SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNING_OUT);
+    SDL_Thread* worker = SDL_CreateThread(forget_worker, "achievement-forget", NULL);
+    if (worker) SDL_DetachThread(worker);
+    else {
+        SDL_SetAtomicInt(&credential_notice, CREDENTIAL_REMOVE_FAILED);
+        SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNED_OUT);
+    }
+}
+
 void achievement_account_logout(void)
 {
     if (achievement_account_state() != ACH_ACCOUNT_SIGNED_IN || !achievement_account_can_logout()) return;
@@ -143,6 +195,8 @@ void achievement_account_logout(void)
     __atomic_store_n(&account_unlocks, 0, __ATOMIC_RELAXED);
     for (unsigned i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) SDL_SetAtomicInt(&sync_results[i], SYNC_IDLE);
     SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNED_OUT);
+    SDL_SetAtomicInt(&credential_notice, CREDENTIAL_NOTICE_NONE);
+    achievement_account_forget();
 }
 
 #define LOGIN_HOST "retroachievements.org"
@@ -264,16 +318,12 @@ static char* fetch_game_rules(void)
     return NULL;
 }
 
-/* Password and token are confined to this process. Only the worker handles the
-   request, and it publishes the result after clearing the password and POST body. */
-static int login_worker(void* data)
+/* The password is used for the initial login only. Clear the request and reply
+   after copying the renewable session token. */
+static int authenticate(rc_api_request_t* request, int restoring)
 {
-    rc_api_request_t* request = data;
     char reply[REPLY_CAPACITY];
-    size_t length = post_connect(request->post_data, reply, sizeof reply);
-    achievement_account_clear((void*)request->post_data, (unsigned)strlen(request->post_data));
-    rc_api_destroy_request(request);
-    SDL_free(request);
+    size_t length = send_request(request, RC_OK, reply, sizeof reply);
 
     int result = ACH_ACCOUNT_UNAVAILABLE;
     if (length) {
@@ -285,15 +335,25 @@ static int login_worker(void* data)
             strlen(login.api_token) < sizeof token) {
             SDL_strlcpy(username, login.username, sizeof username);
             SDL_strlcpy(token, login.api_token, sizeof token);
-            achievement_account_clear((void*)login.api_token, (unsigned)strlen(login.api_token));
             result = ACH_ACCOUNT_SIGNED_IN;
             host_log("achievement account: sign-in verified by RetroAchievements\n");
         } else if (login.response.error_message) {
             result = ACH_ACCOUNT_REJECTED;
         }
+        if (login.api_token) achievement_account_clear((void*)login.api_token, (unsigned)strlen(login.api_token));
         rc_api_destroy_login_response(&login);
+        if (restoring && (parsed == RC_INVALID_CREDENTIALS || parsed == RC_EXPIRED_TOKEN)) {
+            result = ACH_ACCOUNT_REJECTED;
+            SDL_SetAtomicInt(&credential_notice, CREDENTIAL_EXPIRED);
+            forget_saved_sign_in();
+        }
     }
     achievement_account_clear(reply, sizeof reply);
+    return result;
+}
+
+static void finish_login(int result)
+{
     char* rules = NULL;
     if (result == ACH_ACCOUNT_SIGNED_IN) {
         uint64_t mask = 0;
@@ -306,27 +366,86 @@ static int login_worker(void* data)
     }
     SDL_SetAtomicInt(&state, result);
     if (rules) achievement_test_queue_server_rules(rules);
+}
+
+typedef struct {
+    rc_api_request_t request;
+    int remember;
+} AccountLogin;
+
+static int SDLCALL login_worker(void* data)
+{
+    AccountLogin* login = data;
+    int result = authenticate(&login->request, 0);
+    if (result == ACH_ACCOUNT_SIGNED_IN) {
+        if (login->remember) {
+            if (achievement_credentials_save(username, token)) SDL_SetAtomicInt(&saved_sign_in, 1);
+            else SDL_SetAtomicInt(&credential_notice, CREDENTIAL_SAVE_FAILED);
+        } else if (achievement_account_has_saved_sign_in()) {
+            forget_saved_sign_in();
+        }
+    }
+    SDL_free(login);
+    finish_login(result);
     return 0;
 }
 
-void achievement_account_login(const char* name, const char* password)
+static int SDLCALL restore_worker(void* unused)
+{
+    (void)unused;
+    AchievementCredentials saved = { 0 };
+    int result = ACH_ACCOUNT_SIGNED_OUT;
+    if (achievement_credentials_load(&saved)) {
+        SDL_SetAtomicInt(&saved_sign_in, 1);
+        rc_api_request_t request = { 0 };
+        rc_api_login_request_t login = { .username = saved.username, .api_token = saved.token };
+        int initialized = rc_api_init_login_request(&request, &login);
+        if (initialized == RC_OK) result = authenticate(&request, 1);
+        else rc_api_destroy_request(&request);
+        if (result == ACH_ACCOUNT_SIGNED_IN && (strcmp(username, saved.username) || strcmp(token, saved.token)) &&
+            !achievement_credentials_save(username, token)) {
+            SDL_SetAtomicInt(&credential_notice, CREDENTIAL_SAVE_FAILED);
+        }
+    }
+    achievement_account_clear(&saved, sizeof saved);
+    finish_login(result);
+    return 0;
+}
+
+void achievement_account_restore(void)
 {
     int current = achievement_account_state();
-    if (current == ACH_ACCOUNT_SIGNING_IN || current == ACH_ACCOUNT_SIGNED_IN || !*name || !*password) return;
-    rc_api_request_t* request = SDL_calloc(1, sizeof *request);
-    if (request) {
-        rc_api_login_request_t login = { .username = name, .password = password };
-        if (rc_api_init_login_request(request, &login) == RC_OK) {
+    if (achievement_account_remember_unavailable_reason() || current == ACH_ACCOUNT_SIGNING_IN ||
+        current == ACH_ACCOUNT_SIGNING_OUT || current == ACH_ACCOUNT_SIGNED_IN) return;
+    SDL_SetAtomicInt(&credential_notice, CREDENTIAL_NOTICE_NONE);
+    SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNING_IN);
+    SDL_Thread* worker = SDL_CreateThread(restore_worker, "achievement-restore", NULL);
+    if (worker) SDL_DetachThread(worker);
+    else SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNED_OUT);
+}
+
+void achievement_account_login(const char* name, const char* password, int remember)
+{
+    int current = achievement_account_state();
+    if (current == ACH_ACCOUNT_SIGNING_IN || current == ACH_ACCOUNT_SIGNING_OUT ||
+        current == ACH_ACCOUNT_SIGNED_IN || !*name || !*password) return;
+    SDL_SetAtomicInt(&credential_notice, CREDENTIAL_NOTICE_NONE);
+    AccountLogin* login = SDL_calloc(1, sizeof *login);
+    if (login) {
+        rc_api_login_request_t params = { .username = name, .password = password };
+        login->remember = remember && !achievement_account_remember_unavailable_reason();
+        if (rc_api_init_login_request(&login->request, &params) == RC_OK) {
             SDL_SetAtomicInt(&state, ACH_ACCOUNT_SIGNING_IN);
-            SDL_Thread* worker = SDL_CreateThread(login_worker, "achievement-login", request);
+            SDL_Thread* worker = SDL_CreateThread(login_worker, "achievement-login", login);
             if (worker) {
                 SDL_DetachThread(worker);
                 return;
             }
         }
-        if (request->post_data) achievement_account_clear((void*)request->post_data, (unsigned)strlen(request->post_data));
-        rc_api_destroy_request(request);
-        SDL_free(request);
+        if (login->request.post_data)
+            achievement_account_clear((void*)login->request.post_data, (unsigned)strlen(login->request.post_data));
+        rc_api_destroy_request(&login->request);
+        SDL_free(login);
     }
     SDL_SetAtomicInt(&state, ACH_ACCOUNT_UNAVAILABLE);
 }

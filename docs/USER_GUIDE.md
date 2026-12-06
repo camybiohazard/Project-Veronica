@@ -316,6 +316,14 @@ The **RetroAchievements Account** row opens the sign-in panel. The game fetches 
 after sign-in and keeps them in memory. To use the local cache at `save/achievements/1303.json`, set
 `RECVX_ACHIEVEMENT_SYNC = 0` in `save/recvx.ini` and restart.
 
+**Remember me on this device** saves a sign-in token in Windows Credential Manager
+or in the native Linux desktop keyring via `secret-tool` (the `libsecret-tools`
+package on Debian and Ubuntu). The checkbox starts off. If the credential store is
+unavailable, sign-in lasts for the current session. The Linux release uses the system
+`secret-tool`. If it is missing, the sign-in panel explains how to enable the checkbox.
+The Windows build uses
+session-only sign-in under Wine and Proton. **Sign out** removes the saved token.
+
 ## Controls
 
 Keyboard defaults (all rebindable):

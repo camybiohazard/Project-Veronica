@@ -470,11 +470,14 @@ static void achievement_account_contents(void)
 {
     settings_imgui(SP_ACHIEVEMENTS);
     static char user[64];
+    static bool remember;
     float scale = ImGui::GetStyle().FontScaleDpi;
     int state = achievement_account_state();
     ImGui::TextUnformatted("RetroAchievements");
     if (state == ACH_ACCOUNT_SIGNED_IN) {
         ImGui::Text("Signed in as %s", achievement_account_username());
+        if (achievement_account_has_saved_sign_in() && !achievement_account_credential_notice())
+            ImGui::TextDisabled("Sign-in saved on this device");
         if (achievement_test_can_fetch())
             ImGui::TextDisabled("%s", achievement_test_sync_ready() ? "Casual sync ready" : "Achievement rules unavailable");
         ImGui::BeginDisabled(!achievement_account_can_logout());
@@ -482,22 +485,37 @@ static void achievement_account_contents(void)
         ImGui::EndDisabled();
     } else if (state == ACH_ACCOUNT_SIGNING_IN) {
         ImGui::TextUnformatted("Signing in...");
+    } else if (state == ACH_ACCOUNT_SIGNING_OUT) {
+        ImGui::TextUnformatted("Removing saved sign-in...");
     } else {
         ImGui::InputText("Username", user, sizeof user);
         bool submit = ImGui::InputText("Password", account_password, sizeof account_password,
                                        ImGuiInputTextFlags_Password | ImGuiInputTextFlags_NoUndoRedo |
                                        ImGuiInputTextFlags_EnterReturnsTrue);
         bool complete = *user && *account_password;
+        const char* remember_unavailable = achievement_account_remember_unavailable_reason();
+        if (remember_unavailable) remember = false;
+        ImGui::BeginDisabled(remember_unavailable != nullptr);
+        ImGui::Checkbox("Remember me on this device", &remember);
+        ImGui::EndDisabled();
+        if (remember_unavailable) ImGui::TextWrapped("%s", remember_unavailable);
         ImGui::BeginDisabled(!complete);
         submit |= ImGui::Button("Sign in");
         ImGui::EndDisabled();
         if (submit && complete) {
-            achievement_account_login(user, account_password);
+            achievement_account_login(user, account_password, remember);
             achievement_account_clear(account_password, sizeof account_password);
         }
-        if (state == ACH_ACCOUNT_REJECTED) ImGui::TextUnformatted("RetroAchievements declined the sign-in.");
+        if (achievement_account_has_saved_sign_in()) {
+            if (ImGui::Button("Retry saved sign-in")) achievement_account_restore();
+            ImGui::SameLine();
+            if (ImGui::Button("Forget saved sign-in")) achievement_account_forget();
+        }
+        if (state == ACH_ACCOUNT_REJECTED && !achievement_account_credential_notice())
+            ImGui::TextUnformatted("RetroAchievements declined the sign-in.");
         if (state == ACH_ACCOUNT_UNAVAILABLE) ImGui::TextUnformatted("Could not reach RetroAchievements.");
     }
+    if (const char* notice = achievement_account_credential_notice()) ImGui::TextWrapped("%s", notice);
     ImGui::Separator();
     float row_height = ImGui::GetTextLineHeightWithSpacing();
     float list_height = SDL_min(9 * row_height, SDL_max(2 * row_height, ImGui::GetIO().DisplaySize.y * 0.4f));

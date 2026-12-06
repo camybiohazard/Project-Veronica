@@ -271,7 +271,7 @@ static void load_cached_set(const char* path)
     free(body);
 }
 
-static void initialize(void)
+void achievement_test_initialize(void)
 {
     if (g_config.achievement_sync) {
         int verified = verified_disc();
@@ -292,11 +292,6 @@ static void initialize(void)
 
 void achievement_test_frame(void)
 {
-    static int initialized;
-    if (!initialized) {
-        initialize();
-        initialized = 1;
-    }
     if (achievement_test_can_fetch()) {
         char* body = __atomic_exchange_n(&server_rules, NULL, __ATOMIC_ACQ_REL);
         if (body) {

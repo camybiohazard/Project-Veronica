@@ -73,6 +73,7 @@ enum AchievementTest {
 
 extern const unsigned achievement_ids[ACHIEVEMENT_TEST_COUNT];
 
+void achievement_test_initialize(void);      /* startup, after the disc opens */
 void achievement_test_frame(void);           /* game thread, after each NTSC vblank */
 uint64_t achievement_test_take_unlocks(void); /* render thread, one bit per milestone */
 const char* achievement_test_badge_name(unsigned index); /* render thread, after receiving the unlock */

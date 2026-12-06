@@ -9,6 +9,7 @@
 #include "menu_mouse.h"
 #include "bindings.h"
 #include "settings.h"
+#include "achievement_account.h"
 #include "../render/hdr.h"
 void render_loop(void);
 #include <SDL3/SDL.h>
@@ -476,7 +477,9 @@ int main(int argc, char** argv)
     audio_init();
 
     stream_init();
+    achievement_test_initialize();
     if (!SDL_CreateThread(game_thread, "game", NULL)) host_fatal("cannot start the game thread: %s", SDL_GetError());
+    achievement_account_restore();
     render_loop();   /* the main thread renders and presents; never returns */
     return 0;
 }
