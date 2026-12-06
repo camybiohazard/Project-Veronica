@@ -25,6 +25,9 @@ static const struct { const char* key; int* val; int lo, hi; } keys[] = {
     { "fsr", &g_config.fsr, 0, 1 },
     { "aspect", &g_config.aspect, 0, 2 },
     { "show_fps", &g_config.show_fps, 0, 1 },
+    { "show_achievement_notifications", &g_config.show_achievement_notifications, 0, 1 },
+    { "achievement_notification_sound", &g_config.achievement_notification_sound, 0, 1 },
+    { "RECVX_ACHIEVEMENT_SYNC", &g_config.achievement_sync, 0, 1 },
     { "music_volume", &g_config.music_volume, 0, 100 },
     { "sfx_volume", &g_config.sfx_volume, 0, 100 },
     { "rumble_strength", &g_config.rumble, 0, 100 },
@@ -144,11 +147,21 @@ void config_load(void)
     while (fgets(line, sizeof(line), f))
         if (sscanf(line, " iso = %1023[^\r\n]", g_config.iso_path) == 1) continue;
         else if (sscanf(line, " hd_textures_dir = %1023[^\r\n]", ini_hd_dir) == 1) { SDL_strlcpy(g_config.hd_textures_dir, ini_hd_dir, sizeof(ini_hd_dir)); continue; }
+        else if (sscanf(line, " RECVX_ACHIEVEMENT_TEST = %1023[^\r\n]", p) == 1) {
+            char* cache = trim(p);
+            size_t len = strlen(cache);
+            if (len >= 2 && cache[0] == '"' && cache[len - 1] == '"') {
+                cache[len - 1] = '\0';
+                ++cache;
+            }
+            SDL_strlcpy(g_config.achievement_cache, cache, sizeof(g_config.achievement_cache));
+        }
         else if (sscanf(line, " %63[a-z_0-9] = %127[^\r\n]", k, val) == 2 && bind_ini_line(k, trim(val))) continue;
-        else if (sscanf(line, " %63[a-z_0-9] = %d", k, &v) == 2)
+        else if (sscanf(line, " %63[A-Za-z_0-9] = %d", k, &v) == 2)
             for (size_t i = 0; i < SDL_arraysize(keys); i++)
                 if (!strcmp(k, keys[i].key) && v >= keys[i].lo && v <= keys[i].hi) *keys[i].val = v;
     fclose(f);
+    if (!g_config.show_achievement_notifications) g_config.achievement_notification_sound = 0;
     g_appear_chr = appear_canon(g_appear_chr);   /* an event double no longer listed: its listed twin (actors.c) */
 }
 
@@ -156,6 +169,7 @@ static int write_ini(FILE* f, void* ud)
 {
     (void)ud;
     for (size_t i = 0; i < SDL_arraysize(keys); i++) fprintf(f, "%s = %d\n", keys[i].key, *keys[i].val);
+    fprintf(f, "RECVX_ACHIEVEMENT_TEST = \"%s\"\n", g_config.achievement_cache);
     if (g_config.iso_path[0]) fprintf(f, "iso = %s\n", g_config.iso_path);
     if (ini_hd_dir[0]) fprintf(f, "hd_textures_dir = %s\n", ini_hd_dir);   /* not --hd-textures */
     bind_ini_write(f);

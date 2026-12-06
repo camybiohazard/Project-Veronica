@@ -16,6 +16,8 @@ enum AchievementAccountState {
 enum { ACHIEVEMENT_ACCOUNT_LIST_COUNT = ACHIEVEMENT_TEST_COUNT };
 extern const enum AchievementTest achievement_account_list[ACHIEVEMENT_ACCOUNT_LIST_COUNT];
 extern const char* const achievement_titles[ACHIEVEMENT_TEST_COUNT];
+extern const char* const achievement_descriptions[ACHIEVEMENT_TEST_COUNT];
+const char* achievement_account_list_title(enum AchievementTest achievement);
 void achievement_account_open(void);         /* native menu requests the keyboard sign-in panel */
 int achievement_account_take_open(void);
 int achievement_account_state(void);
@@ -25,7 +27,7 @@ int achievement_account_can_logout(void);
 void achievement_account_login(const char* username, const char* password);
 void achievement_account_logout(void);
 void achievement_account_clear(void* data, unsigned size);
-void achievement_account_submit_unlocks(unsigned unlocks);
+void achievement_account_submit_unlocks(uint64_t unlocks);
 
 #ifdef __cplusplus
 }

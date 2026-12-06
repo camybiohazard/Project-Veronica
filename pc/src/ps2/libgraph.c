@@ -6,6 +6,7 @@
 #include "../gs/gs.h"
 #include "../gs/stream.h"
 #include "../host/prof.h"
+#include "../host/achievement_test.h"
 #include "../host/cheat.h"
 #include "../host/tps.h"
 #include <string.h>
@@ -86,6 +87,7 @@ int sceGsSwapDBuffDc(sceGsDBuffDc* db, int id)
        and goes to the render thread */
     stream_disp(d->dispfb.FBP, d->dispfb.FBW, d->dispfb.PSM);
     prof_frame_end();
+    achievement_test_play_sound();
     cheat_frame();
     appear_frame();
     tps_frame();

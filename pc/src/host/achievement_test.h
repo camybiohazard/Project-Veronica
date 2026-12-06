@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,14 +30,57 @@ enum AchievementTest {
     ACHIEVEMENT_TEST_TYRANT_PASSAGE,
     ACHIEVEMENT_TEST_FINALLY_OVER,
     ACHIEVEMENT_TEST_NO_TIME_TO_EXPLAIN,
+    ACHIEVEMENT_TEST_GO_TO_THE_SKY,
+    ACHIEVEMENT_TEST_ASSAULT_RIFLE,
+    ACHIEVEMENT_TEST_GAS_MASK,
+    ACHIEVEMENT_TEST_OCTA_VALVE,
+    ACHIEVEMENT_TEST_SNIPER_RIFLE,
+    ACHIEVEMENT_TEST_CALM_DOWN_MONSTER,
+    ACHIEVEMENT_TEST_SNIPER_PROFESSIONAL,
+    ACHIEVEMENT_TEST_KNIFE_PROFESSIONAL,
+    ACHIEVEMENT_TEST_CHRIS_GULP_WORM,
+    ACHIEVEMENT_TEST_SUB_MACHINE_GUN,
+    ACHIEVEMENT_TEST_CHRIS_THE_HUNTER,
+    ACHIEVEMENT_TEST_CHRIS_SIDE_PACK,
+    ACHIEVEMENT_TEST_ARE_YOU_ALIVE,
+    ACHIEVEMENT_TEST_MODIFYING_OILS,
+    ACHIEVEMENT_TEST_ALBINOID,
+    ACHIEVEMENT_TEST_SURVIVALIST,
+    ACHIEVEMENT_TEST_FINALLY_HERE,
+    ACHIEVEMENT_TEST_PAPER_WEIGHT,
+    ACHIEVEMENT_TEST_CHRIS_OCTA_VALVE,
+    ACHIEVEMENT_TEST_ALFREDS_RING,
+    ACHIEVEMENT_TEST_CARTOGRAPHER,
+    ACHIEVEMENT_TEST_MAGNUM,
+    ACHIEVEMENT_TEST_DONT_SCARE_ME,
+    ACHIEVEMENT_TEST_GIANT_SPIDER,
+    ACHIEVEMENT_TEST_BROTHERS,
+    ACHIEVEMENT_TEST_DESAFIANDO_A_MORTE,
+    ACHIEVEMENT_TEST_I_LOVE_YOU_CLAIRE,
+    ACHIEVEMENT_TEST_STEVE_NOOOO,
+    ACHIEVEMENT_TEST_ALEXIA,
+    ACHIEVEMENT_TEST_ANTARCTIC_QUEEN,
+    ACHIEVEMENT_TEST_SECRET_PLACE,
+    ACHIEVEMENT_TEST_IS_THAT_YOU_CLAIRE,
+    ACHIEVEMENT_TEST_MONSTER_QUEEN,
+    ACHIEVEMENT_TEST_RANK_A,
+    ACHIEVEMENT_TEST_UNDER_THREE_HOURS,
+    ACHIEVEMENT_TEST_RETRY,
+    ACHIEVEMENT_TEST_NO_SAVE,
+    ACHIEVEMENT_TEST_KNIFE_ONLY,
     ACHIEVEMENT_TEST_COUNT
 };
 
 extern const unsigned achievement_ids[ACHIEVEMENT_TEST_COUNT];
 
 void achievement_test_frame(void);           /* game thread, after each NTSC vblank */
-unsigned achievement_test_take_unlocks(void); /* render thread, one bit per milestone */
+uint64_t achievement_test_take_unlocks(void); /* render thread, one bit per milestone */
+const char* achievement_test_badge_name(unsigned index); /* render thread, after receiving the unlock */
+void achievement_test_request_sound(void);   /* render thread, when toasts appear */
+void achievement_test_play_sound(void);      /* game thread, at the frame hand-off */
 int achievement_test_sync_ready(void);
+int achievement_test_can_fetch(void);
+void achievement_test_queue_server_rules(char* json); /* takes ownership of the terminated response */
 
 #ifdef __cplusplus
 }

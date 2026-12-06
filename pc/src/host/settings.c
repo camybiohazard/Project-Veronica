@@ -1,7 +1,6 @@
 /* The settings table shared by the native OPTION menu (ENHANCED SETTINGS) and the F1 overlay.
    docs/ARCHITECTURE.md "Settings": to add a setting, add its variable's ini key in config.c and
-   one entry here; both menus show it (F1 on the EXTRAS page only with SET_F1). Rows
-   are in menu order, .group starts a heading. */
+   one entry here. Rows are in menu order, .group starts a heading. */
 #include "../ps2_platform.h"
 #include "settings.h"
 #include "actors.h"
@@ -22,7 +21,7 @@
 
 extern SDL_Window* g_window;
 
-const char* const settings_pages[SP_COUNT] = { "DISPLAY", "GRAPHICS", "GAMEPLAY", "CONTROLS", "THIRD PERSON", "AUDIO", "APPEARANCE", "ACHIEVEMENTS", "EXTRAS" };
+const char* const settings_pages[SP_COUNT] = { "DISPLAY", "GRAPHICS", "GAMEPLAY", "CONTROLS", "THIRD PERSON", "AUDIO", "APPEARANCE", "ACHIEVEMENTS" };
 
 /* ---------------------------------------------------------------- appliers (main thread) */
 /* Display mode, F11, the start. Exclusive: SDL fullscreen with a display mode (that display switches
@@ -362,7 +361,21 @@ static const char* const onoff_auto[] = { "Auto", "Off", "On" };
 static const char* const display_modes[] = { "Windowed", "Borderless fullscreen", "Exclusive fullscreen" };
 static const char* const modes3[] = { "Original (4:3)", "Stretch to width", "Off" };
 static const char* const fps_limits[] = { "Off (display rate)", "30", "60", "90", "120", "144" };   /* render.c present_hz */
-static const char* const frame_schedulers[] = { "Off", "Optimized scheduler", "Normal scheduler" };
+static const char* const frame_schedulers[] = { "Normal scheduler", "Optimized scheduler", "Off" };
+/* The menu walks the saved scheduler values in reverse order. */
+static int frame_scheduler_get(void) { return INTERP_NORMAL - g_config.interpolate; }
+static void frame_scheduler_set(int v) { g_config.interpolate = INTERP_NORMAL - v; }
+
+static void achievement_notifications_set(int enabled)
+{
+    if (!enabled) g_config.achievement_notification_sound = 0;
+    g_config.show_achievement_notifications = enabled;
+}
+
+static const char* achievement_notification_sound_locked(void)
+{
+    return g_config.show_achievement_notifications ? NULL : "Turn on Show notification to change this setting.";
+}
 static const char* const aspects[] = { "4:3 (original)", "Stretch to window", "Widescreen (hor+)" };
 static const char* const save_systems[] = { "Native files", "Memory card (original)" };
 static const char* const atmos_names[] = { "Per cut (original)", "Smooth" };
@@ -394,7 +407,8 @@ const Setting g_settings[] = {
       .help = "SMAA: smooths the jagged edges of the 3D picture (railings, fences, roof lines) at the resolution it is drawn at. Matters most at lower resolutions." },
     { SP_GRAPHICS, "Dithering", V(g_config.dither), 0, 1, 1,
       .help = "Smooths the colour banding of dark gradients (lamplight falloff, fog, the tone curve) with a fine fixed noise too small to see." },
-    { SP_DISPLAY, "Display-rate frames", V(g_config.interpolate), INTERP_OFF, INTERP_NORMAL, 1, frame_schedulers, .help = "Optimized predicts the next refresh and reuses completed frames. Normal uses the original interpolation timing. Off shows the original 30 FPS motion." },
+    { SP_DISPLAY, "Display-rate frames", NULL, 0, 2, 1, frame_schedulers, .get = frame_scheduler_get, .set = frame_scheduler_set,
+      .help = "Normal uses the original interpolation timing. Optimized predicts the next refresh and reuses completed frames. Off shows the original 30 FPS motion." },
     { SP_DISPLAY, "Frame blend (trail)", V(g_config.frame_blend), -1, 1, 1, onoff_auto, .help = "As on the PS2: each frame mixed over the previous one. Auto: on in vanilla, off with display-rate frames." },
     { SP_DISPLAY, "Cutscene bars", V(g_config.cinema_bars), 0, 2, 1, modes3, .help = "Original keeps them 4:3 in widescreen; fades always fill the screen.", .group = "WIDESCREEN" },
     { SP_DISPLAY, "Camera vignette", V(g_config.screen_filter), 0, 2, 1, modes3, .help = "Original keeps it 4:3 in widescreen." },
@@ -548,6 +562,13 @@ const Setting g_settings[] = {
     { SP_APPEAR, "Use gender-matched animations", V(g_appear_anim), 0, 1, 1, .help = "A man shown while you play Claire walks, aims and fights with Chris's motions; a woman shown while you play a man, with Claire's." },
     { SP_APPEAR, "Swapped model in cutscenes", V(g_appear_cutscene), 0, 1, 1, .help = "Off: cutscenes show the real Claire or Chris, with their own hands, faces and voice; the swapped model is back when you are in control again." },
     { SP_APPEAR, "Talking faces in cutscenes (experimental)", V(g_appear_face), 0, 1, 1, .help = "The swapped model moves its mouth with the lines, with the story cast's own faces (a player file shown there becomes the same character's cutscene model). From the next room with a cutscene on." },
+
+    { SP_ACHIEVEMENTS, "Show notification", V(g_config.show_achievement_notifications), 0, 1, 1,
+      .set = achievement_notifications_set,
+      .help = "Show a bottom-right notification when you unlock an achievement." },
+    { SP_ACHIEVEMENTS, "Notification sound", V(g_config.achievement_notification_sound), 0, 1, 1,
+      .locked = achievement_notification_sound_locked,
+      .help = "Play a sound when an achievement notification appears." },
 
     { SP_EXTRAS, "Infinite health", V(g_cheat.inf_health), 0, 1, 1, .group = "CHEATS" },
     { SP_EXTRAS, "Infinite ammo", V(g_cheat.inf_ammo), 0, 1, 1 },

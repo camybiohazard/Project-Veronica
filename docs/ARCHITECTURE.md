@@ -906,7 +906,7 @@ in-game ENHANCED SETTINGS pages. Each entry has a page, label, variable (or get/
 step, value names or a printf format, flags, help text, an applier, a `locked()` reason, an
 optional `shown()` (the row is left out of both menus while it returns 0, e.g. Fullscreen
 resolution outside exclusive fullscreen) and an optional `.group` heading. Rows are in menu order; the pages (`SP_*`, `settings_pages[]`) are
-DISPLAY, GRAPHICS, GAMEPLAY, CONTROLS, THIRD PERSON, AUDIO, APPEARANCE, EXTRAS. `recvx.ini` keys live in `keys[]`
+DISPLAY, GRAPHICS, GAMEPLAY, CONTROLS, THIRD PERSON, AUDIO, APPEARANCE and ACHIEVEMENTS. `recvx.ini` keys live in `keys[]`
 in `pc/src/host/config.c`.
 
 ENHANCED SETTINGS is option level 4 of the game's OPTION screen (`pc/glue/options_glue.c`; hooks in
@@ -929,14 +929,13 @@ labels and value names must be plain ASCII the font has (no `&`, `*`, `#`, `@`).
   .help = "..." },
 ```
 
-ENHANCED SETTINGS shows every shown row of its page; F1 shows the same rows, except on the
-EXTRAS page (its own window is F2), where only `SET_F1` rows appear. ctest `settings`
+ENHANCED SETTINGS and F1 share the rows for these pages. F1 also shows the Extras section
+in CMake Debug builds. The `settings` CTest
 (`pc/tests/check_settings.cmake`) fails when an ini key in `config.c` has no row (by its variable),
 unless the key is listed there with where it is set instead (the third-person key binding).
 
 | Flag | Meaning |
 |---|---|
-| `SET_F1` | an EXTRAS entry that F1 shows too (that page otherwise lives in F2) |
 | `SET_RESTART` | takes effect at the next start; both menus add "(next start)" |
 | `SET_GAME_ONLY` | only while a game runs |
 | `SET_ACTION` (+ `.apply`) | a command, not a value; the native menu runs it when it closes |
@@ -1136,6 +1135,20 @@ downloaded.
   texture lists do not match what `bhSetRoom` takes in table order (every later effect would use
   its neighbour's atlas). `pc/tools/assets.py dependencies` applies the same rule.
 
+## Achievement settings
+
+The offline evaluator checks for a local RAIntegration cache at `save/achievements/1303.json`.
+With Casual sync enabled, the sign-in worker instead requests the set for the verified US disc
+and hands the response to the game thread for evaluation. The settings are read from `recvx.ini` at startup.
+
+| Key | Default | Effect |
+|---|---|---|
+| `RECVX_ACHIEVEMENT_TEST` | `"achievements/1303.json"` | Cache path relative to the active save directory, including with `--save-dir`. Absolute paths work too. An empty quoted path disables cache loading. |
+| `RECVX_ACHIEVEMENT_SYNC` | `1` | Casual sync testing requires a verified US disc and a signed-in account. Rules are fetched at sign-in and kept in memory. Set to `0` to use the local cache instead. |
+
+The cache contains trigger logic covered by the [RetroAchievements terms](https://retroachievements.org/terms).
+Keep local caches in the save directory outside release archives.
+
 ## Environment variables
 
 Test aids and diagnostics, read at start. Frame numbers are presented frames for input scripts
@@ -1149,8 +1162,6 @@ and game frames for game-state aids, as noted.
 | `RECVX_MODS=dir` | mods folder (default `./mods`) |
 | `SDL_VIDEO_DRIVER=offscreen` | headless run |
 | `RECVX_SHOW_OVERLAY=1` / `=2` | open the F1 overlay / the cheats window (F2) at start |
-| `RECVX_ACHIEVEMENT_TEST=path` | use RAIntegration's local `1303.json` cache to evaluate the mapped PS2 achievement rules and show toasts |
-| `RECVX_ACHIEVEMENT_SYNC=1` | enable Casual sync for the mapped achievements on the verified US disc. Requires the cached set and sign-in through Enhanced Settings > Achievements before the unlock |
 | `RECVX_EXIT_FRAME=n` | exit at presented frame n |
 | `RECVX_TEST_CRASH=stack\|null[:n]` | crash the game thread at frame hand-off n (default 100) with a stack overflow or a null write (the crash report) |
 | `RECVX_WATCHDOG=sec` | Linux: print a backtrace after sec seconds and exit |

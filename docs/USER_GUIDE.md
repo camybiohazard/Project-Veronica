@@ -111,7 +111,7 @@ All PC settings are available in two places that edit the same values:
 
 - **OPTION -> ENHANCED SETTINGS**: in the game's own OPTION screen (title menu, or Select in
   game) next to EXIT: select EXIT and press right (or click it). Drawn in the game's style, with
-  the pages DISPLAY, GRAPHICS, GAMEPLAY, CONTROLS, THIRD PERSON, AUDIO, APPEARANCE and EXTRAS. On the
+  the pages DISPLAY, GRAPHICS, GAMEPLAY, CONTROLS, THIRD PERSON, AUDIO, APPEARANCE and ACHIEVEMENTS. On the
   gamepad, however it is remapped, the shoulder buttons (LB/RB, L1/R1) always switch pages, A
   (Cross) always confirms and B (Circle) always goes back; on the keyboard the keys bound to
   L1/R1 switch pages (Q/W by default). Pages switch from anywhere, both ways round the eight,
@@ -119,9 +119,8 @@ All PC settings are available in two places that edit the same values:
   change it, cancel or a right click goes back. Long pages scroll; the bottom lines explain the
   selected setting, or why it cannot change right now. "(next start)" marks a setting that takes
   effect when the game starts again.
-- **F1**: the settings overlay, in the same order (sections Display, Gameplay, Controls, Third
-  person, Audio, Appearance, Performance). The cheat settings live in their own window (F2); F1
-  shows a few of them.
+- **F1**: the settings overlay also has a Performance section. CMake Debug builds add an
+  Extras section for cheat settings and debug actions.
 
 Every setting of the table below is in both. Changes apply at once and are saved shortly after.
 The defaults of a first start are the PC-friendly ones: enhanced mode, widescreen, native
@@ -306,6 +305,17 @@ Your model (see [ACTORS.md](ACTORS.md)):
 | Swapped model in cutscenes | `appear_in_cutscenes` | **on**; off keeps the real Claire or Chris in cutscenes, with their own hands, faces and voice, and shows the swapped model only while you play |
 | Talking faces in cutscenes (experimental) | `appear_cutscene_face` | **off**; on: the swapped model moves its mouth with the lines in cutscenes |
 
+### Achievements
+
+**OPTION → ENHANCED SETTINGS → ACHIEVEMENTS** has the **Show notification** toggle
+for the bottom-right unlock toasts. **Notification sound** plays a quiet inventory chime.
+Both default to On. Turning off **Show notification** turns off and locks **Notification sound**.
+
+Casual account sync defaults to On for private integration testing with the verified US disc.
+The **RetroAchievements Account** row opens the sign-in panel. The game fetches the rules
+after sign-in and keeps them in memory. To use the local cache at `save/achievements/1303.json`, set
+`RECVX_ACHIEVEMENT_SYNC = 0` in `save/recvx.ini` and restart.
+
 ## Controls
 
 Keyboard defaults (all rebindable):
@@ -330,9 +340,6 @@ Aim (R1 / RB) + Triangle (Y) reloads ([Reload](#reload)). With Weapon shortcuts 
 d-pad's left / right switch weapons ([Weapon shortcuts](#weapon-shortcuts)): the left stick turns,
 up / down still walk.
 The game's own key types (OPTION -> KEY CONFIG) still decide what each PS2 button does.
-
-Open **OPTION → ENHANCED SETTINGS → ACHIEVEMENTS** to sign in to RetroAchievements and see
-account unlocks. The **RetroAchievements Account** row opens the sign-in panel.
 
 ### Vibration
 
@@ -614,7 +621,7 @@ enabled, Steam may send its virtual pad only to the focused window: turn Steam I
 
 ## Cheats and debug tools (F2)
 
-The F2 window (also the EXTRAS page of ENHANCED SETTINGS) is meant for testing and fun:
+The F2 window contains cheats and debug tools:
 
 - infinite health, heal now, infinite ammo;
 - noclip: Through walls, or Walls + fly (fly with the noclip keys, or R2/L2);
@@ -640,16 +647,14 @@ The F2 window (also the EXTRAS page of ENHANCED SETTINGS) is meant for testing a
   area and what is there ("Prison: Graveyard", "Military Training Facility: Pool"; rooms that only
   play a cutscene start with "Cutscene:"). Each entry says which room's door leads there
   ("Entry 1: from Prison: Metal detector room"; "+1" when there are more, F2 lists them on hover).
-  The EXTRAS page leaves the area out of these names ("Metal detector room") where the location
+  The F1 Extras section leaves the area out of these names ("Metal detector room") where the location
   already says it, so they fit.
   Rooms you added in the mods folder show as "Custom room RM_xxxx", or by the name tag in their
   file header. The list is read from the disc the first time you open F2 or
-  the EXTRAS page (a few seconds; until then the plain numbers show). In F2, typing in the open
+  the F1 Extras section (a few seconds; until then the plain numbers show). In F2, typing in the open
   Room list searches every location, and **Raw ids** brings back the stage/room/position numbers.
   A room may not work in every story state (wrong case, missing scripts); an unlisted number may
   crash.
-
-Actions chosen in ENHANCED SETTINGS run when the menu closes.
 
 ## HD texture packs
 

@@ -6,10 +6,12 @@
 #include "../ps2_platform.h"
 extern "C" {
 #include "../audio/audio.h"
+#include "../render/gl_loader.h"
 }
 #include "prof.h"
 #include "achievement_test.h"
 #include "achievement_account.h"
+#include "achievement_badges.h"
 #include "cheat.h"
 #include "actors.h"
 #include "../gs/stream.h"
@@ -84,9 +86,6 @@ int overlay_event(const void* e)
             ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP || ev->type == SDL_EVENT_MOUSE_WHEEL);
 }
 
-/* the rows of a page of the shared table (settings.c): all of them, or on the pages that have
-   their own windows (EXTRAS: F2) the ones flagged SET_F1. Values are applied by
-   settings_poll (next pumped frame) and recvx.ini written once they stop changing. true = changed */
 /* the picture calibration test pattern (settings_calib), in the colours the game's picture gets
    (the overlay itself is drawn without the calibration) */
 static void calib_pattern(void)
@@ -104,13 +103,13 @@ static void calib_pattern(void)
     ImGui::Dummy(ImVec2(2 * w + gap, sq + 2 * gap));
 }
 
-static bool settings_imgui(int page, bool all = true)
+static bool settings_imgui(int page)
 {
     bool changed = false;
     for (int i = 0; i < g_settings_n; i++) {
         const Setting* s = &g_settings[i];
-        if (s->page != page || !(all || (s->flags & SET_F1)) || (s->shown && !s->shown())) continue;
-        if (s->group && all) ImGui::SeparatorText(s->group);
+        if (s->page != page || (s->shown && !s->shown())) continue;
+        if (s->group) ImGui::SeparatorText(s->group);
         const char* lock = settings_locked(s);
         char label[96], val[96];
         int v = settings_get(s), hi = settings_hi(s), st = s->step > 0 ? s->step : 1;
@@ -153,12 +152,6 @@ static bool settings_imgui(int page, bool all = true)
         }
     }
     return changed;
-}
-
-static bool settings_imgui_any(int page)
-{
-    for (int i = 0; i < g_settings_n; i++) if (g_settings[i].page == page && (g_settings[i].flags & SET_F1)) return true;
-    return false;
 }
 
 /* Controls: the bindings of both sets; a click on a binding waits for a key (bindings.c) */
@@ -277,8 +270,9 @@ static void settings_window(void)
         achievement_account_contents();
         ImGui::PopID();
     }
-    if (settings_imgui_any(SP_EXTRAS) && ImGui::CollapsingHeader("Extras"))   /* a page with its own window (F2): the SET_F1 rows */
-        changed |= settings_imgui(SP_EXTRAS, false);
+#ifndef NDEBUG
+    if (ImGui::CollapsingHeader("Extras")) changed |= settings_imgui(SP_EXTRAS);
+#endif
 
     if (ImGui::CollapsingHeader("Performance")) {
         static ProfFrame h[240];
@@ -474,12 +468,15 @@ static void cheat_window(void)
 
 static void achievement_account_contents(void)
 {
+    settings_imgui(SP_ACHIEVEMENTS);
     static char user[64];
     float scale = ImGui::GetStyle().FontScaleDpi;
     int state = achievement_account_state();
     ImGui::TextUnformatted("RetroAchievements");
     if (state == ACH_ACCOUNT_SIGNED_IN) {
         ImGui::Text("Signed in as %s", achievement_account_username());
+        if (achievement_test_can_fetch())
+            ImGui::TextDisabled("%s", achievement_test_sync_ready() ? "Casual sync ready" : "Achievement rules unavailable");
         ImGui::BeginDisabled(!achievement_account_can_logout());
         if (ImGui::Button("Sign out")) achievement_account_logout();
         ImGui::EndDisabled();
@@ -502,13 +499,19 @@ static void achievement_account_contents(void)
         if (state == ACH_ACCOUNT_UNAVAILABLE) ImGui::TextUnformatted("Could not reach RetroAchievements.");
     }
     ImGui::Separator();
-    if (ImGui::BeginTable("##achievements", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+    float row_height = ImGui::GetTextLineHeightWithSpacing();
+    float list_height = SDL_min(9 * row_height, SDL_max(2 * row_height, ImGui::GetIO().DisplaySize.y * 0.4f));
+    if (ImGui::BeginTable("##achievements", 2,
+                          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY,
+                          ImVec2(0, list_height))) {
         ImGui::TableSetupColumn("Achievement", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 130 * scale);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
         for (AchievementTest id : achievement_account_list) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(achievement_titles[id]);
+            ImGui::TextWrapped("%s", achievement_account_list_title(id));
             ImGui::TableNextColumn();
             int unlocked = achievement_account_unlock_state(id);
             if (unlocked == 1) {
@@ -538,22 +541,37 @@ static void achievement_account_window(void)
     ImGui::End();
 }
 
+static GLuint achievement_badge_texture(unsigned index)
+{
+    static GLuint textures[ACHIEVEMENT_TEST_COUNT];
+    GLuint& texture = textures[index];
+    if (texture) return texture;
+    SDL_Surface* pixels = achievement_badge_take(index);
+    if (!pixels) return 0;
+
+    constexpr GLenum texture_binding_2d = 0x8069;
+    GLint binding, alignment, row_length;
+    glGetIntegerv(texture_binding_2d, &binding);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, pixels->pitch / 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, pixels->w, pixels->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels->pixels);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+    SDL_DestroySurface(pixels);
+    return texture;
+}
+
 static void achievement_toasts(const Uint64 (&expires)[ACHIEVEMENT_TEST_COUNT], Uint64 now)
 {
-    static const char* const descriptions[ACHIEVEMENT_TEST_COUNT] = {
-        "Meet with Steve", "Obtain the M-100P", "Clear the graveyard before meeting Steve",
-        "Help Steve in under 30 seconds", "Help Steve in the Collection Display Room",
-        "Kill both Cerberus in the Prison Courtyard", "Obtain every file in the game",
-        "Get the Side Pack in the Submarine", "Get the Biohazard Card in Cargo Bay",
-        "Defeat the Gulp Worm in the Exercise Yard", "Obtain the Bow Gun in the Observation Room",
-        "Meet Steve in the Warehouse", "Get encouraged by Claire in the Basement Storehouse",
-        "Meet Claire as Steve", "Obtain the Grenade Launcher in the Basement Storehouse",
-        "Kill every enemy before escaping the Biohazard Containment Room",
-        "Kill the Bandersnatch in Alfred's Office", "Obtain the Silver Key in Alexia's Bedroom",
-        "Kill the Doctor in the Prison Clinic", "Meet Wesker in the Palace Courtyard",
-        "Raise the bridge in the Airport Boarding Area", "Defeat Tyrant in the Passage",
-        "Return to the airplane", "Reach the airplane entry panel before the clock reaches 2:20"
-    };
     float scale = ImGui::GetStyle().FontScaleDpi;
     ImVec2 display = ImGui::GetIO().DisplaySize;
     float bottom = display.y - 18 * scale;
@@ -573,9 +591,21 @@ static void achievement_toasts(const Uint64 (&expires)[ACHIEVEMENT_TEST_COUNT], 
         ImGui::Begin(id, nullptr,
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+        const GLuint badge = achievement_badge_texture((unsigned)i);
+        const float badge_size = 48 * scale;
+        if (badge) {
+            ImGui::Image((ImTextureID)badge, ImVec2(badge_size, badge_size));
+            ImGui::SameLine();
+        }
+        ImGui::BeginGroup();
         ImGui::TextColored(ImVec4(1.0f, 0.79f, 0.41f, 1.0f), "Achievement unlocked");
+        float wrap_width = SDL_min(340 * scale, SDL_max(1.0f, display.x - 50 * scale -
+                                                       (badge ? badge_size + ImGui::GetStyle().ItemSpacing.x : 0)));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap_width);
         ImGui::TextUnformatted(achievement_titles[i]);
-        ImGui::TextDisabled("%s", descriptions[i]);
+        ImGui::TextDisabled("%s", achievement_descriptions[i]);
+        ImGui::PopTextWrapPos();
+        ImGui::EndGroup();
         bottom -= ImGui::GetWindowHeight() + 8 * scale;
         ImGui::End();
         ImGui::PopStyleColor(2);
@@ -599,11 +629,13 @@ void overlay_render(void)
     bool notice = !visible && update_title_up() && update_newer(upd, sizeof upd);   /* the title screen: an update */
     static Uint64 achievement_expiry[ACHIEVEMENT_TEST_COUNT];
     Uint64 now = SDL_GetTicks();
-    unsigned unlocks = achievement_test_take_unlocks();
+    uint64_t unlocks = achievement_test_take_unlocks();
     if (unlocks && achievement_test_sync_ready()) achievement_account_submit_unlocks(unlocks);
     bool achievement = false;
     for (int i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) {
-        if (unlocks & (1u << i)) {
+        if (!g_config.show_achievement_notifications) {
+            achievement_expiry[i] = 0;
+        } else if (unlocks & (UINT64_C(1) << i)) {
             achievement_expiry[i] = now + 5000;
         }
         achievement |= achievement_expiry[i] > now;
@@ -669,7 +701,10 @@ void overlay_render(void)
         ImGui::Text("%.1f fps", ImGui::GetIO().Framerate);
         ImGui::End();
     }
-    if (achievement) achievement_toasts(achievement_expiry, now);
+    if (achievement && g_config.show_achievement_notifications) {
+        achievement_toasts(achievement_expiry, now);
+        if (unlocks && g_config.achievement_notification_sound) achievement_test_request_sound();
+    }
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

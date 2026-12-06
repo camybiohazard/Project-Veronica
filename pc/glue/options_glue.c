@@ -486,7 +486,7 @@ static void draw_row(int i, int sel)
         return;
     case K_ACH_STATUS: {
         int status = achievement_account_unlock_state(r->idx);
-        pc_ui_text(X_LABEL, y, achievement_titles[r->idx], SC_ROW, dim);
+        text_fit(X_LABEL, y, achievement_account_list_title(r->idx), SC_ROW, X_VALUE - X_LABEL - 12, dim);
         const char* label = status > 0 ? "Unlocked" : status == 0 ? "Locked" :
                             achievement_account_state() == ACH_ACCOUNT_SIGNED_IN ? "Unavailable" : "Sign in to view";
         pc_ui_text(X_VALUE, y, label, SC_ROW, status > 0 ? 0xFFE0C080 : dim);
@@ -542,7 +542,9 @@ static void draw_help(void)
     float y = Y_HELP;
     unsigned int col = 0xFFC0C0C0;
     t[0] = 0;
-    if (st.capture) {
+    if (r->kind == K_ACH_STATUS) {
+        snprintf(t, sizeof(t), "%s", achievement_descriptions[r->idx]);
+    } else if (st.capture) {
         snprintf(t, sizeof(t), "Press a %s for %s ... (Esc cancels, Delete clears, %d s)", st.dev ? "gamepad button" : "key or mouse button",
                  bind_rows[st.capture - 1].name, (bind_capture_left_ms() + 999) / 1000);
         col = 0xFFFFE080;

@@ -29,6 +29,10 @@ typedef struct {
     int  fsr;                /* FSR 1 upscaling of the internal resolution to the window (gs_gl.c fsr_upscale), 0/1; auto scale then stays at or below the window */
     int  aspect;             /* ASPECT_* */
     int  show_fps;
+    int  show_achievement_notifications;
+    int  achievement_notification_sound;
+    int  achievement_sync;   /* ini only: Casual sync for private integration testing */
+    char achievement_cache[1024];  /* ini only: relative to the save directory, or absolute */
     int  music_volume;       /* 0-100 */
     int  sfx_volume;         /* 0-100 */
     int  rumble;             /* gamepad vibration strength 0-100 % (input/pad.c scePadSetActDirect) */

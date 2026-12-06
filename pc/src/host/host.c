@@ -142,7 +142,9 @@ HostConfig g_config = { .window_w = 1280, .window_h = 960, .fullscreen = 1, .bor
                        .skip_doors = 1, .fast_loading = 1, .update_check = 1, .auto_stairs = 1, .skip_intro = 1, .battle_unlocked = 1, .difficulty_select = 1, .contrast = 100, .gamma = 10, .fog_intensity = 100,
                        .light_falloff = 1, .lighting = 1,
                        .flashlight = 1, .mat_shine = 1, .dither = 1, .aniso = 4,
-                       .hdr_highlights = 50 };   /* first-start defaults; recvx.ini overrides */
+                       .hdr_highlights = 50, .show_achievement_notifications = 1,
+                       .achievement_notification_sound = 1, .achievement_sync = 1,
+                       .achievement_cache = "achievements/1303.json" };   /* first-start defaults; recvx.ini overrides */
 SDL_Window* g_window;
 SDL_GLContext g_gl;
 
