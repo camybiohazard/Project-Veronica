@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(recvx_pc VERSION 1.1.3 LANGUAGES C CXX)   # the release version
+project(recvx_pc VERSION 1.1.4 LANGUAGES C CXX)   # the release version
 include(cmake/version.cmake)
 
 # The decomp's data files and code assume the EE's 32-bit pointers. Phase 1
