@@ -73,10 +73,16 @@ endforeach()
 # PC implementations of decomp-declared APIs that need the decomp's types
 file(GLOB GLUE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/glue/*.c)
 
+# Keep CMake 3.20 support while refreshing extracted file timestamps on newer versions.
+cmake_policy(PUSH)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 FetchContent_Declare(rcheevos
     URL https://codeload.github.com/RetroAchievements/rcheevos/tar.gz/refs/tags/v12.5.0
     URL_HASH SHA256=e6df83de4e18f0a19206e711e1e589624dcfcf6bf529c14f6dd2bb2d1ced983f
     SOURCE_SUBDIR none)
+cmake_policy(POP)
 FetchContent_MakeAvailable(rcheevos)
 set(RCHEEVOS_SRC ${rcheevos_SOURCE_DIR}/src)
 file(GLOB RC_RUNTIME_SOURCES ${RCHEEVOS_SRC}/rcheevos/*.c)
