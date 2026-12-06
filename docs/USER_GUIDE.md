@@ -312,6 +312,8 @@ for the bottom-right unlock toasts. **Notification sound** plays a quiet invento
 Both default to On. Turning off **Show notification** turns off and locks **Notification sound**.
 
 RetroAchievements account sync defaults to On in Casual mode with the verified US disc.
+Main Game achievements sync only on Normal. Easy and Very Easy show a warning when play
+starts and in the Achievements menu.
 The **RetroAchievements Account** row opens the sign-in panel. The game fetches the rules
 after sign-in and keeps them in memory. To use the local cache at `save/achievements/1303.json`, set
 `RECVX_ACHIEVEMENT_SYNC = 0` in `save/recvx.ini` and restart.

@@ -81,6 +81,7 @@ void achievement_test_request_sound(void);   /* render thread, when toasts appea
 void achievement_test_play_sound(void);      /* game thread, at the frame hand-off */
 int achievement_test_sync_ready(void);
 int achievement_test_can_fetch(void);
+int achievement_test_difficulty_blocks_sync(void);
 void achievement_test_queue_server_rules(char* json); /* takes ownership of the terminated response */
 
 #ifdef __cplusplus

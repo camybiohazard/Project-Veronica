@@ -7,6 +7,7 @@
 #include "../src/ps2_platform.h"
 #include <rc_api_runtime.h>
 #include <rc_runtime.h>
+#include <rc_runtime_types.h>
 #include "md5.h"
 #include <stdlib.h>
 
@@ -23,6 +24,7 @@ static rc_runtime_t runtime;
 static uint64_t active_rules;
 static int sync_ready;
 static int can_fetch;
+static int difficulty_blocks_sync;
 static char* server_rules;
 _Static_assert(ACHIEVEMENT_TEST_COUNT > 0 && ACHIEVEMENT_TEST_COUNT <= 64, "Achievement masks hold 64 rules");
 const unsigned achievement_ids[ACHIEVEMENT_TEST_COUNT] = {
@@ -37,6 +39,7 @@ const unsigned achievement_ids[ACHIEVEMENT_TEST_COUNT] = {
 
 int achievement_test_sync_ready(void) { return __atomic_load_n(&sync_ready, __ATOMIC_ACQUIRE); }
 int achievement_test_can_fetch(void) { return __atomic_load_n(&can_fetch, __ATOMIC_ACQUIRE); }
+int achievement_test_difficulty_blocks_sync(void) { return __atomic_load_n(&difficulty_blocks_sync, __ATOMIC_RELAXED); }
 
 void achievement_test_queue_server_rules(char* json)
 {
@@ -292,6 +295,14 @@ void achievement_test_initialize(void)
 
 void achievement_test_frame(void)
 {
+    static int skipped_mode;
+    if (g_config.achievement_sync && sys) {
+        int blocked = (sys->tk_flg & 0x80) && (sys->gm_mode == 1 || sys->gm_mode == 2);
+        if (blocked != achievement_test_difficulty_blocks_sync()) {
+            __atomic_store_n(&difficulty_blocks_sync, blocked, __ATOMIC_RELAXED);
+            if (blocked) host_log("achievement sync: Main Game requires Normal difficulty\n");
+        }
+    }
     if (achievement_test_can_fetch()) {
         char* body = __atomic_exchange_n(&server_rules, NULL, __ATOMIC_ACQ_REL);
         if (body) {
@@ -300,6 +311,19 @@ void achievement_test_frame(void)
         }
     }
     if (active_rules && sys) {
+        /* The mapped online rules cover the Normal US campaign. Skip other modes
+           before evaluating any triggers so their progress cannot carry over. */
+        if (g_config.achievement_sync && sys->gm_mode != 0) {
+            skipped_mode = 1;
+            return;
+        }
+        if (skipped_mode) {
+            for (unsigned i = 0; i < ACHIEVEMENT_TEST_COUNT; ++i) {
+                rc_trigger_t* trigger = rc_runtime_get_achievement(&runtime, achievement_ids[i]);
+                if (trigger && trigger->state != RC_TRIGGER_STATE_TRIGGERED) rc_reset_trigger(trigger);
+            }
+            skipped_mode = 0;
+        }
         frame_unlocks = 0;
         rc_runtime_do_frame(&runtime, on_event, peek, NULL, NULL);
         if (frame_unlocks) __atomic_fetch_or(&pending_unlocks, frame_unlocks, __ATOMIC_RELEASE);

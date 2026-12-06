@@ -474,11 +474,19 @@ static void achievement_account_contents(void)
     float scale = ImGui::GetStyle().FontScaleDpi;
     int state = achievement_account_state();
     ImGui::TextUnformatted("RetroAchievements");
+    const bool difficulty_blocked = achievement_test_difficulty_blocks_sync();
+    if (difficulty_blocked) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.74f, 0.35f, 1.0f));
+        ImGui::TextWrapped("Sync disabled. Main Game achievements require Normal difficulty.");
+        ImGui::PopStyleColor();
+    } else if (g_config.achievement_sync) {
+        ImGui::TextDisabled("Main Game sync requires Normal difficulty.");
+    }
     if (state == ACH_ACCOUNT_SIGNED_IN) {
         ImGui::Text("Signed in as %s", achievement_account_username());
         if (achievement_account_has_saved_sign_in() && !achievement_account_credential_notice())
             ImGui::TextDisabled("Sign-in saved on this device");
-        if (achievement_test_can_fetch())
+        if (achievement_test_can_fetch() && !difficulty_blocked)
             ImGui::TextDisabled("%s", achievement_test_sync_ready() ? "Casual sync ready" : "Achievement rules unavailable");
         ImGui::BeginDisabled(!achievement_account_can_logout());
         if (ImGui::Button("Sign out")) achievement_account_logout();
@@ -647,6 +655,12 @@ void overlay_render(void)
     bool notice = !visible && update_title_up() && update_newer(upd, sizeof upd);   /* the title screen: an update */
     static Uint64 achievement_expiry[ACHIEVEMENT_TEST_COUNT];
     Uint64 now = SDL_GetTicks();
+    static bool difficulty_was_blocked;
+    static Uint64 difficulty_notice_until;
+    const bool difficulty_blocked = achievement_test_difficulty_blocks_sync();
+    if (difficulty_blocked && !difficulty_was_blocked) difficulty_notice_until = now + 8000;
+    difficulty_was_blocked = difficulty_blocked;
+    const bool difficulty_notice = difficulty_blocked && now < difficulty_notice_until;
     uint64_t unlocks = achievement_account_new_unlocks(achievement_test_take_unlocks());
     if (unlocks && achievement_test_sync_ready()) achievement_account_submit_unlocks(unlocks);
     bool achievement = false;
@@ -658,7 +672,7 @@ void overlay_render(void)
         }
         achievement |= achievement_expiry[i] > now;
     }
-    if (!windows && !g_config.show_fps && !crosshair && !notice && !achievement) {
+    if (!windows && !g_config.show_fps && !crosshair && !notice && !achievement && !difficulty_notice) {
         if (account_inline) achievement_account_clear(account_password, sizeof account_password);
         account_inline = false;
         return;
@@ -709,6 +723,18 @@ void overlay_render(void)
                                           ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "Update available: %s (you have %s)", upd, update_current());
         ImGui::TextDisabled("F1 opens the download page");
+        ImGui::End();
+    }
+    if (difficulty_notice) {
+        float width = SDL_min(420 * ImGui::GetStyle().FontScaleDpi, ImGui::GetIO().DisplaySize.x - 24);
+        ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, 30), ImGuiCond_Always, ImVec2(0.5f, 0));
+        ImGui::SetNextWindowSize(ImVec2(width, 0), ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.94f);
+        ImGui::Begin("##sync_difficulty", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                    ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                    ImGuiWindowFlags_NoNav);
+        ImGui::TextColored(ImVec4(1.0f, 0.74f, 0.35f, 1.0f), "RetroAchievements sync disabled");
+        ImGui::TextWrapped("Main Game achievements require Normal difficulty.");
         ImGui::End();
     }
     if (g_config.show_fps) {

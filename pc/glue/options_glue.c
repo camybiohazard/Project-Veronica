@@ -540,7 +540,13 @@ static void draw_help(void)
     const Setting* s = row_set(r);
     char t[512], nm[64];
     float y = Y_HELP;
+    int help_lines = HELP_LINES;
     unsigned int col = 0xFFC0C0C0;
+    if (st.page == SP_ACHIEVEMENTS && achievement_test_difficulty_blocks_sync()) {
+        pc_ui_text(X_LABEL - 4, y, "SYNC DISABLED - MAIN GAME REQUIRES NORMAL", 0.45f, 0xFFFFC060);
+        y += 14;
+        --help_lines;
+    }
     t[0] = 0;
     if (r->kind == K_ACH_STATUS) {
         snprintf(t, sizeof(t), "%s", achievement_descriptions[r->idx]);
@@ -576,7 +582,7 @@ static void draw_help(void)
         break;
     }
     }
-    pc_ui_text_wrap(X_LABEL - 4, y, 560, t, 0.45f, col, HELP_LINES);
+    pc_ui_text_wrap(X_LABEL - 4, y, 560, t, 0.45f, col, help_lines);
 }
 
 static void draw(void)
