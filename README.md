@@ -40,6 +40,7 @@ native paths replace the expensive parts. The game reads your own disc image in 
   memory card is also available.
 - **Mods** include PCSX2 HD texture packs, replacement room files and archive entries, and
   tools for building custom rooms. [HD texture packs](#hd-texture-packs)
+- **Achievements** through Retroachievements
 - **In-game settings and tools** are available through Enhanced Settings in the OPTION menu,
   the F1 settings overlay, and the F2 cheats and debug overlay.
 
