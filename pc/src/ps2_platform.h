@@ -23,6 +23,7 @@ typedef struct {
     int  borderless_extra;   /* Windows borderless: pixels the window reaches past the monitor (settings.c), 0 = exactly it */
     int  vsync;
     int  fps_limit;          /* presents per second: 0 display rate, else index into render.c fps_limits (30/60/90/120/144) */
+    int  vrr;                /* VRR frame pacing (render.c, settings.c) */
     int  log_level;
     /* user settings (F1 overlay, saved in <save_dir>/recvx.ini) */
     int  scale;              /* internal resolution multiplier, 0 = auto */
@@ -98,6 +99,7 @@ void config_save(void);
 /* overlay (host/overlay.cpp) */
 void overlay_init(void* window, void* gl_context);
 int  overlay_event(const void* sdl_event);   /* 1 if the overlay consumed it */
+int  overlay_wants_present(void);           /* open windows or a just-closed window to erase */
 void overlay_render(void);
 
 /* gs_gl.c */

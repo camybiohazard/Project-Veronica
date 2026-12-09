@@ -72,7 +72,12 @@ static bool display_at(const SDL_Rect* strip)   /* a display overlaps this strip
 static void borderless_enter(void)
 {
     SDL_Rect b;
-    int e = g_config.borderless_extra;
+    /* G-SYNC / FreeSync: exactly the monitor. The overhang keeps the window composited by DWM,
+       where NVIDIA's OpenGL G-SYNC only works with "windowed and full screen mode" in its control
+       panel; a window exactly covering the monitor is the shape the driver flips itself
+       (independent flip), which G-SYNC's default "full screen mode" covers. The cost is the one
+       the overhang avoids: a short black flash on Alt+Tab. */
+    int e = g_config.vrr ? 0 : g_config.borderless_extra;
     if (!SDL_GetDisplayBounds(SDL_GetDisplayForWindow(g_window), &b)) { host_log("display: %s\n", SDL_GetError()); return; }
     if (!bl_on) {   /* the window to come back to */
         bl_max = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_MAXIMIZED) != 0;
@@ -149,6 +154,7 @@ void settings_apply_display(void)
 }
 void settings_apply_window(void) { if (!g_config.fullscreen) SDL_SetWindowSize(g_window, g_config.window_w, g_config.window_h); }
 static void apply_vsync(void) { SDL_GL_SetSwapInterval(g_config.vsync ? 1 : 0); }
+static void apply_vrr(void) { apply_vsync(); settings_apply_display(); }   /* the borderless window's shape (borderless_enter) */
 static void apply_volume(void) { audio_apply_volumes(); }
 
 /* ---------------------------------------------------------------- special values */
@@ -395,6 +401,8 @@ const Setting g_settings[] = {
       .help = "Exclusive fullscreen: the screen's resolution and refresh rate. Desktop: as the desktop." },
     { SP_DISPLAY, "Window size", NULL, 0, 5, 1, .get = size_get, .set = size_set, .name = size_name, .locked = fullscreen_on, .apply = settings_apply_window },
     { SP_DISPLAY, "VSync", V(g_config.vsync), 0, 1, 1, .apply = apply_vsync },
+    { SP_DISPLAY, "G-SYNC / FreeSync", V(g_config.vrr), 0, 1, 1, .apply = apply_vrr,
+      .help = "For displays with variable refresh enabled in the system or driver. Caps presents below the display refresh rate and skips unchanged game images when the overlay is closed. Use with VSync on and Exclusive or Borderless fullscreen." },
     { SP_DISPLAY, "Frame rate limit", V(g_config.fps_limit), 0, 5, 1, fps_limits, .help = "Caps the images shown per second (enhanced in-between frames included) below the display rate, e.g. 60 on a 175 Hz monitor. The game itself always runs at 30." },
     { SP_DISPLAY, "Show frame rate", V(g_config.show_fps), 0, 1, 1 },
     { SP_DISPLAY, "Aspect ratio", V(g_config.aspect), 0, 2, 1, aspects, .help = "Widescreen: 3D fills the window, 2D and menus stay 4:3 in the middle.", .group = "PICTURE" },

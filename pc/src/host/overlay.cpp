@@ -36,6 +36,7 @@ extern "C" void pad_set_game_input_enabled(int on);
 
 static SDL_Window* win;
 static bool ready, visible, cheats_visible, account_visible;
+static bool windows_presented;
 static char account_password[256];
 static bool account_inline;
 static void achievement_account_contents(void);
@@ -84,6 +85,12 @@ int overlay_event(const void* e)
     if (!visible && !cheats_visible && !account_visible) return 0;
     return (ev->type == SDL_EVENT_KEY_DOWN || ev->type == SDL_EVENT_KEY_UP || ev->type == SDL_EVENT_TEXT_INPUT ||
             ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP || ev->type == SDL_EVENT_MOUSE_WHEEL);
+}
+
+int overlay_wants_present(void)
+{
+    /* Redraw open windows and give a just-closed window one last redraw to erase it. */
+    return ready && (visible || cheats_visible || account_visible || windows_presented);
 }
 
 /* the picture calibration test pattern (settings_calib), in the colours the game's picture gets
@@ -645,6 +652,7 @@ void overlay_render(void)
     bool open_account = achievement_account_take_open();
     if (open_account) account_visible = true;
     bool windows = visible || cheats_visible || account_visible;
+    windows_presented = windows;
     pad_set_game_input_enabled(!windows);
     tps_update_mouse_mode(win, windows);
     menu_mouse_update(win, windows);

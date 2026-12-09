@@ -21,6 +21,7 @@ static const struct { const char* key; int* val; int lo, hi; } keys[] = {
     { "borderless_extra", &g_config.borderless_extra, 0, 16 },   /* Windows borderless: 1 px past the monitor, 0 = exactly it */
     { "vsync", &g_config.vsync, 0, 1 },
     { "fps_limit", &g_config.fps_limit, 0, 5 },
+    { "vrr", &g_config.vrr, 0, 1 },   /* G-SYNC / FreeSync mode (render.c, settings.c) */
     { "scale", &g_config.scale, 0, 8 },
     { "fsr", &g_config.fsr, 0, 1 },
     { "aspect", &g_config.aspect, 0, 2 },

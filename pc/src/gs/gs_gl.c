@@ -3791,8 +3791,9 @@ static void matpick_test(void)
     if (gs_pick_result(&h)) { host_log("matpick: texture %08x at %.0f %.0f -> class %d\n", h, x, y, cls); if (h) { mat_set(h, cls); gs_mat_highlight(h); } f = -1; }
 }
 
-uint64_t gs_present(const struct Frame* cur, float t)
+uint64_t gs_present(const struct Frame* cur, float t, uint64_t min_swap_interval)
 {
+    static uint64_t last_swap_start;
     uint64_t swap;
     matpick_test();
     int inbetween = cur && snapshot_valid && t < 1.0f, hdr = hdr_active(), ww, wh;
@@ -3828,12 +3829,17 @@ uint64_t gs_present(const struct Frame* cur, float t)
     if (hdr && ww > 0 && wh > 0) hdr_compose(ww, wh);
     gt_present_end(inbetween);
     gpu_fence_set();   /* before the swap: the image's own work, not the presentation queue */
+    uint64_t pacing_start = SDL_GetTicksNS();
+    /* Different images can take different times to draw. Enforce the interval at the swap too. */
+    if (min_swap_interval && last_swap_start && pacing_start < last_swap_start + min_swap_interval) {
+        SDL_DelayPrecise(last_swap_start + min_swap_interval - pacing_start);
+        last_swap_start = SDL_GetTicksNS();
+    } else last_swap_start = pacing_start;
     if (hdr) swap = hdr_present(g_config.vsync);
     else {
-        swap = SDL_GetTicksNS();
         SDL_GL_SwapWindow(g_window);
-        swap = SDL_GetTicksNS() - swap;
+        swap = SDL_GetTicksNS() - last_swap_start;
     }
     prof_pop();
-    return swap;
+    return swap + (last_swap_start - pacing_start);
 }

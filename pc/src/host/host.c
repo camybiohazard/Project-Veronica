@@ -373,6 +373,11 @@ int main(int argc, char** argv)
 #endif
     config_load();
     parse_args(argc, argv);   /* command line overrides the saved settings */
+#ifdef __linux__
+    /* G-SYNC / FreeSync with NVIDIA's Linux driver: read when its libGL loads (the window, below);
+       a value already in the environment (the user's) stays. Other drivers ignore them. */
+    if (g_config.vrr) { setenv("__GL_GSYNC_ALLOWED", "1", 0); setenv("__GL_VRR_ALLOWED", "1", 0); }
+#endif
     { extern void variants_load(void); variants_load(); }   /* mods/enemies.ini: custom enemies (variants.h) */
 
 #ifdef __linux__
